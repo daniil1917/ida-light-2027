@@ -9,15 +9,17 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 describe('postcard draws per victory', () => {
-  it('can draw either approved artwork on a first win', async () => {
-    expect(GREETINGS.map(greeting => greeting.artwork)).toEqual(['/postcards/reindeer.png', '/postcards/paper-tree.png'])
+  it('can draw each of the six postcards on a first win', async () => {
+    const ids = ['reindeer', 'paper-tree', 'metal-tree', 'winter-wish', 'vintage-rates', 'pixel-achievement']
+    expect(GREETINGS.map(greeting => greeting.id)).toEqual(ids)
     const random = vi.spyOn(Math, 'random')
-    for (const [sample, expected] of [[0, 'reindeer'], [.999, 'paper-tree']] as const) {
-      values.clear(); vi.resetModules(); random.mockReturnValue(sample)
+    for (const [index, expected] of ids.entries()) {
+      values.clear(); vi.resetModules(); random.mockReturnValue((index + .5) / ids.length)
       expect((await import('./greetings')).selectGreeting().id).toBe(expected)
     }
   })
   it.each(['greeting', 'greeting:reindeer,paper-tree', 'last-greeting'])('does not pin a previous visitor to the saved %s card', async key => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     values.set(`ida-2027:${key}`, 'reindeer')
     expect((await import('./greetings')).selectGreeting().id).toBe('paper-tree')
     expect(values.get('ida-2027:last-greeting')).toBe('paper-tree')

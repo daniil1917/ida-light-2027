@@ -1,4 +1,3 @@
-import { defaultIcons } from '../fluid/icon-context'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { useGameStore } from '../../game/store'
@@ -31,10 +30,10 @@ export default function GreetingCard() {
         </motion.div>
       </div>
       <motion.div className="postcard-controls" inert={!ready} initial={{ opacity: 0, y: reduced ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduced ? 0 : .65, duration: reduced ? 0 : .35 }}>
-        <IdaButton trailingIcon={defaultIcons['arrow-down']} type={undefined} asChild>
+        <IdaButton type={undefined} asChild>
           <a href={greeting.artwork} download={`ida-light-2027-${greeting.id}.png`} onClick={() => setDownloadRequested(true)}>Сохранить открытку</a>
         </IdaButton>
-        <IdaButton trailingIcon={defaultIcons['rotate-ccw']} variant="secondary" className="postcard-replay" onClick={() => { audioManager.userGesture('tap'); useGameStore.getState().start() }}>Построить ещё раз</IdaButton>
+        <IdaButton variant="secondary" className="postcard-replay" onClick={() => { audioManager.userGesture('tap'); useGameStore.getState().start() }}>Построить ещё раз</IdaButton>
         {downloadRequested && <p className="postcard-status">Если файл не скачался, <a href={greeting.artwork} target="_blank" rel="noopener noreferrer" className="underline">открой оригинал</a>.</p>}
       </motion.div>
     </div>
