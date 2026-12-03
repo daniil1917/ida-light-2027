@@ -6,6 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL || 'chrome', headless: true })
 const page = await browser.newPage({ viewport: process.env.CI ? { width: 320, height: 568 } : { width: 390, height: 844 } })
+page.setDefaultTimeout(45_000)
 const url = process.env.GAME_URL || 'http://127.0.0.1:5173/'
 const errors = []
 page.on('pageerror', error => errors.push(error.message))
@@ -75,6 +76,8 @@ try {
     }
     requestAnimationFrame(sample)
   })
+  const targetFloors = await page.evaluate(() => window.game.getState().targetFloors)
+  assert((await page.locator('.intro-copy p').textContent()).includes(`из ${targetFloors} этажей`))
   await page.getByRole('button', { name: 'Начать строительство' }).click()
   const sceneFocus = await page.locator('.scene-area').evaluate(element => {
     element.focus(); const style = getComputedStyle(element); return [style.outlineStyle, style.boxShadow]
@@ -98,7 +101,7 @@ try {
   // The shared CI runner uses software rendering. Keep a full game plus replay
   // there, and three full games for local regression runs.
   for (let run = 0; run < (process.env.CI ? 1 : 3); run++) {
-    for (let floor = 1; floor <= 15; floor++) {
+    for (let floor = 1; floor <= targetFloors; floor++) {
       // An ordinary success as well as perfects; alternate offsets to keep balance.
       const attempt = await drop(floor % 2 ? .3 : -.3, 'success')
       const snapshot = await renderedLanding(attempt)
@@ -118,6 +121,15 @@ try {
       assert.deepEqual(await readFile(await download.path()), await readFile(`public${artwork}`))
       assert.equal(await page.getByRole('link', { name: 'открой оригинал' }).getAttribute('href'), artwork)
       assert.equal(await page.getByText('Открытка сохранена', { exact: false }).count(), 0)
+      const viewport = page.viewportSize()
+      await page.setViewportSize({ width: 320, height: 256 })
+      const compactCard = await page.locator('.holo-scene').boundingBox()
+      assert(compactCard && compactCard.height > 100)
+      const replay = page.getByRole('button', { name: 'Построить ещё раз' })
+      await replay.scrollIntoViewIfNeeded()
+      const replayBounds = await replay.boundingBox()
+      assert(replayBounds && replayBounds.y >= 0 && replayBounds.y + replayBounds.height <= 256)
+      await page.setViewportSize(viewport)
     }
     const cardFocus = await page.locator('.holo-card').evaluate(element => {
       const shadow = getComputedStyle(element).boxShadow
@@ -130,7 +142,7 @@ try {
     // Reproduce replay after the entire scene has shrunk and become hidden.
     await page.waitForFunction(() => !window.three.getState().scene.getObjectByName('Finished house to postcard').visible)
     await page.getByRole('button', { name: 'Построить ещё раз' }).click()
-    console.log(`Completed physical run ${run + 1}: 15 floors and delayed replay`)
+    console.log(`Completed physical run ${run + 1}: ${targetFloors} floors and delayed replay`)
   }
   assert.equal((await renderedLanding(await drop(0, 'perfect'))).floor, 1)
   for (let miss = 0; miss < 3; miss++) await drop(3, 'fail')
@@ -165,6 +177,15 @@ try {
   }
   assert(requests >= 2)
   console.log(JSON.stringify({ placedFloors: snapshots.length, misses: 3, collapses: 1, errors, motionErrors: diagnostics.motionErrors.length, renderErrors: diagnostics.renderErrors.length, renderedFrames: diagnostics.renderedFrames, median: report.median, p95: report.p95 }))
+} catch (error) {
+  if (!page.isClosed()) {
+    const state = await page.evaluate(() => {
+      const game = window.game?.getState()
+      return game && { state: game.state, phase: game.phase, floor: game.currentFloor, attempt: game.attemptId }
+    }).catch(() => null)
+    console.error(JSON.stringify({ state, errors }))
+  }
+  throw error
 } finally {
   await browser.close()
 }

@@ -17,7 +17,6 @@
 | [motiondivision/motion](https://github.com/motiondivision/motion) | MIT | активен | Dependency · DOM transitions и reduced motion | нет |
 | [ibelick/motion-primitives](https://github.com/ibelick/motion-primitives) | MIT | активен | Reference сейчас; greeting использует собственный Motion hero transition. Beta, целиком не устанавливаем. | нет; кандидатам ничего не копировалось |
 | [Telegram-Mini-Apps/tma.js](https://github.com/Telegram-Mini-Apps/tma.js) | MIT | активен | Dependency · @tma.js/sdk; shell, viewport, user, haptics, back | нет |
-| [goldfire/howler.js](https://github.com/goldfire/howler.js) | MIT | активен | Dependency · один app-lifetime Howl: один короткий эффект успешной установки без ambient; загрузка после interaction | нет |
 | [pmndrs/react-postprocessing](https://github.com/pmndrs/react-postprocessing) | MIT | активен | Dependency · lazy финальные Bloom/мягкий Vignette; ACES tone mapping сохраняет цвет сцены. | нет; кандидатам ничего не копировалось |
 | [catdad/canvas-confetti](https://github.com/catdad/canvas-confetti) | ISC | активен | Dependency · один короткий worker burst при завершении, resize/reduced-motion/reset. | нет; кандидатам ничего не копировалось |
 | [shorepine/kenney](https://github.com/shorepine/kenney) | CC0 выбранных City/Holiday; root license только Castle Kit | активен | Asset source · City Commercial и Holiday; конкретные pack licenses сохранены. Root Castle Kit license не использована для этих пакетов. | да: импорт geometry, исходные материалы удалены, scale/Ida palette/merge |
@@ -38,7 +37,6 @@
 | [vitest-dev/vitest](https://github.com/vitest-dev/vitest) | MIT | активен | Dev dependency · границы overlap и инварианты store | нет |
 | [vitejs/vite-plugin-react](https://github.com/vitejs/vite-plugin-react) | MIT | активен | Dev dependency · React/Vite integration | нет |
 | [donmccurdy/glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | MIT | активен | Build-time dependency · weld/dedup/prune/meshopt, bounds/UV/budget inspection. | нет |
-| [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT (actual LICENSE) | активен | Dev dependency · определения @types/howler; GitHub metadata NOASSERTION, текст лицензии MIT | нет |
 
 ## Источники и решения
 
@@ -54,7 +52,7 @@ IdaButton использует адаптированный Button/Slot pattern 
 
 ## Аудио второго этапа
 
-`public/audio/impact.wav` (48 кГц, без фонового трека) — собственный детерминированный синтез из [generate-audio.py](scripts/generate-audio.py). Внешних сэмплов, записей и музыки Tower Builder нет. Звуки распространяются как CC0-1.0; [notice](public/audio/LICENSE.txt), размеры и SHA-256 в [manifest.json](public/audio/manifest.json). Других игровых сигналов нет. Внешний аудиокодек для генерации не требуется.
+`src/audio/ui-sounds.js` — модуль Web Audio из [mishanaer/sound](https://github.com/mishanaer/sound/blob/5642f509b8cf20176c25f0d237db79f45ebad182/assets/ui-sounds.js). В [навыке sound](https://github.com/mishanaer/sound/blob/5642f509b8cf20176c25f0d237db79f45ebad182/SKILL.md) автор указывает копировать модуль в приложение без изменений. Отдельный файл лицензии в репозитории набора отсутствует.
 
 
 ## Художественные ассеты третьего этапа

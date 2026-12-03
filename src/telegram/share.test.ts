@@ -16,7 +16,7 @@ describe('explicit greeting sharing', () => {
     expect(await copyGreeting(payload)).toBe('copied')
     expect(writeText).toHaveBeenCalledWith(shareText(payload))
     expect(shareText(payload)).toContain(GREETINGS[0].text)
-    expect(payload.text).toContain('Дом из 15 этажей готов!')
+    expect(payload.text).toContain('Дом из 12 этажей готов!')
     expect(shareText(payload)).not.toContain('firstName')
   })
   it('does not open native sharing for a local result, and offers manual text when clipboard fails', async () => {

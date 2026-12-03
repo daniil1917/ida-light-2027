@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGameStore as store } from './store'
 import { useDevSettings } from './devSettings'
 import { GAME_CONFIG } from './gameConfig'
-import { swingPosition } from './swing'
+import { recordSwingFrame, releaseDisplayedFloor, swingPosition } from './swing'
 
 beforeEach(() => {
   store.setState(store.getInitialState(), true)
@@ -96,6 +96,20 @@ describe('game session invariants', () => {
     store.getState().release(2)
     expect(store.getState().releaseX).toBe(0.1)
     expect(store.getState().currentFloor).toBe(0)
+  })
+  it('releases from the displayed position and ignores the last frame of an earlier attempt', () => {
+    recordSwingFrame(store.getState().attemptId, .125)
+    releaseDisplayedFloor()
+    expect(store.getState().releaseX).toBe(.125)
+    store.getState().land(store.getState().attemptId, .125)
+    store.getState().nextFloor(store.getState().attemptId)
+
+    const now = vi.spyOn(performance, 'now').mockReturnValue(store.getState().swingStartedAt)
+    try {
+      releaseDisplayedFloor()
+      expect(store.getState().releaseX).toBe(swingPosition())
+      expect(store.getState().releaseX).not.toBe(.125)
+    } finally { now.mockRestore() }
   })
   it('retains the exact coordinate of a perfect hit and updates statistics', () => {
     dropAt(0.15)
@@ -226,7 +240,7 @@ describe('game session invariants', () => {
     store.getState().release(0)
     expect(store.getState().state).toBe('intro')
   })
-  it('completes all 15 floors once and blocks further drops and stale timers', () => {
+  it('completes all 12 floors once and blocks further drops and stale timers', () => {
     for (let i = 0; i < GAME_CONFIG.targetFloors - 1; i++) {
       dropAt(0)
       store.getState().nextFloor(store.getState().attemptId)

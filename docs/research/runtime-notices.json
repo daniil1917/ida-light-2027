@@ -171,15 +171,6 @@
     "sha256": "5ff46083b88563822b0560dd6221ab89d2f74bc97a52d4c97a75020fd62c6f32"
   },
   {
-    "name": "howler",
-    "version": "2.2.4",
-    "license": "MIT",
-    "files": [
-      "LICENSE.md"
-    ],
-    "sha256": "0ad5aef7beeb552832fe01db1c46933f948dfe5da35017bd0efa0006ffd2ced9"
-  },
-  {
     "name": "its-fine",
     "version": "2.1.1",
     "license": "MIT",

@@ -20,7 +20,7 @@ export function HolographicCard({ greeting }: { greeting: Greeting }) {
     return () => { controller.dispose(); effect.current = null }
   }, [greeting.artwork, reduced, failed])
   useEffect(() => { effect.current?.setPaused(paused) }, [paused])
-  return <div className="holo-scene" ref={scene}>
+  return <div className="holo-scene" data-artwork-failed={failed || undefined} ref={scene}>
     <article className="holo-card" ref={card} tabIndex={0} aria-label="Новогодняя голографическая открытка" aria-describedby="postcard-instructions">
       <div className="holo-surface">
         {failed ? <div className="postcard-fallback"><p>{greeting.title}</p><p>{greeting.text}</p><button type="button" onClick={() => setFailed(false)}>Загрузить открытку</button></div>

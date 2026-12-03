@@ -35,9 +35,8 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
     const scale = reducedMotion ? 1 : 1 + state.light * .025
     card.style.transform = `rotateX(${rotateX.toFixed(4)}deg) rotateY(${rotateY.toFixed(4)}deg) scale(${scale.toFixed(5)})`
     draw?.()
-    // Redraw while hovering, including a stationary pointer: a composited 3D
-    // canvas must not depend on its last submitted frame remaining on screen.
-    if ((pointerInside && !reducedMotion) || Math.abs(target.x - state.x) + Math.abs(target.y - state.y) + Math.abs(target.light - state.light) > .0001) wake()
+    // The preserved drawing buffer keeps the last foil frame after settling.
+    if (Math.abs(target.x - state.x) + Math.abs(target.y - state.y) + Math.abs(target.light - state.light) > .0001) wake()
     else previousTime = 0
   }
   function wake() { if (!frame && !paused && !document.hidden) frame = requestAnimationFrame(render) }

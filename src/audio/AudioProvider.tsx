@@ -15,7 +15,7 @@ export function AudioProvider() {
       if (game.paused) return
       if (game.feedback && game.feedback !== previous.feedback) {
         const result = game.feedback.result
-        if (result === 'success' || result === 'perfect') audioManager.play()
+        if (result === 'success' || result === 'perfect') audioManager.playLanding(result === 'perfect')
         void hapticFeedback(result, game.sessionId)
       }
     })

@@ -5,9 +5,9 @@ import { getDifficulty } from './difficulty'
 import { getVisualProgression, isWindowLit } from './progression'
 
 describe('campaign balance', () => {
-  it('keeps every floor renderable and marks floors 7, 14 and 15 as special', () => {
+  it('keeps every floor renderable and marks the seventh and final floors as special', () => {
     for (let floor = 1; floor <= GAME_CONFIG.targetFloors; floor++) {
-      expect(getFloorType(floor)).toEqual([7, 14, GAME_CONFIG.targetFloors].includes(floor) ? 'special' : expect.stringMatching(/^[abc]$/))
+      expect(getFloorType(floor)).toEqual([7, GAME_CONFIG.targetFloors].includes(floor) ? 'special' : expect.stringMatching(/^[abc]$/))
     }
   })
   it('ramps speed and amplitude monotonically through the penultimate floor', () => {
@@ -29,9 +29,10 @@ describe('campaign balance', () => {
       const difficulty = getDifficulty(floor)
       return 2000 * Math.asin(maxOffset / difficulty.amplitude) / difficulty.speed
     }
-    expect(windowMs(1)).toBeGreaterThan(1200)
-    expect(windowMs(GAME_CONFIG.targetFloors)).toBeGreaterThan(630)
-    expect(windowMs(GAME_CONFIG.targetFloors)).toBeLessThan(660)
+    expect(windowMs(1)).toBeGreaterThan(1000)
+    expect(windowMs(1)).toBeLessThan(1100)
+    expect(windowMs(GAME_CONFIG.targetFloors)).toBeGreaterThan(550)
+    expect(windowMs(GAME_CONFIG.targetFloors)).toBeLessThan(610)
     for (let floor = 2; floor <= GAME_CONFIG.targetFloors; floor++) {
       expect(windowMs(floor)).toBeLessThanOrEqual(windowMs(floor - 1))
       expect(getDifficulty(floor).amplitude).toBeLessThanOrEqual(GAME_CONFIG.maxSwingAmplitude)
@@ -40,7 +41,7 @@ describe('campaign balance', () => {
   it('illuminates windows consistently as the tower grows', () => {
     for (let floor = 1; floor <= GAME_CONFIG.targetFloors; floor++) for (let window = 0; window < 8; window++) {
       let previous = false
-      for (const count of [0, 4, 7, 11, 14, GAME_CONFIG.targetFloors]) {
+      for (let count = 0; count <= GAME_CONFIG.targetFloors; count++) {
         const current = isWindowLit(floor, window, getVisualProgression(count).windowRatio)
         if (previous) expect(current).toBe(true)
         previous = current
