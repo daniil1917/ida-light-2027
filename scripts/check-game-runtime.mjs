@@ -6,6 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL || 'chrome', headless: true })
 const page = await browser.newPage({ viewport: process.env.CI ? { width: 320, height: 568 } : { width: 390, height: 844 } })
+page.setDefaultTimeout(45_000)
 const url = process.env.GAME_URL || 'http://127.0.0.1:5173/'
 const errors = []
 page.on('pageerror', error => errors.push(error.message))
@@ -176,6 +177,15 @@ try {
   }
   assert(requests >= 2)
   console.log(JSON.stringify({ placedFloors: snapshots.length, misses: 3, collapses: 1, errors, motionErrors: diagnostics.motionErrors.length, renderErrors: diagnostics.renderErrors.length, renderedFrames: diagnostics.renderedFrames, median: report.median, p95: report.p95 }))
+} catch (error) {
+  if (!page.isClosed()) {
+    const state = await page.evaluate(() => {
+      const game = window.game?.getState()
+      return game && { state: game.state, phase: game.phase, floor: game.currentFloor, attempt: game.attemptId }
+    }).catch(() => null)
+    console.error(JSON.stringify({ state, errors }))
+  }
+  throw error
 } finally {
   await browser.close()
 }
