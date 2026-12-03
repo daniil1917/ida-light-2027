@@ -114,11 +114,17 @@ try {
     }
     await page.getByRole('button', { name: 'Построить ещё раз' }).waitFor({ timeout: 30000 })
     await page.waitForFunction(() => document.activeElement?.classList.contains('holo-card'))
+    assert.equal(await page.locator('.postcard-controls :is(button, a) svg').count(), 0)
     if (run === 0) {
       const save = page.getByRole('link', { name: 'Сохранить открытку' })
       const [download] = await Promise.all([page.waitForEvent('download'), save.click()])
       const artwork = await save.getAttribute('href')
       assert.deepEqual(await readFile(await download.path()), await readFile(`public${artwork}`))
+      const ratios = await page.locator('.holo-artwork').evaluate(async image => {
+        await image.decode()
+        return [image.clientWidth / image.clientHeight, image.naturalWidth / image.naturalHeight]
+      })
+      assert(Math.abs(ratios[0] - ratios[1]) < .01)
       assert.equal(await page.getByRole('link', { name: 'открой оригинал' }).getAttribute('href'), artwork)
       assert.equal(await page.getByText('Открытка сохранена', { exact: false }).count(), 0)
       const viewport = page.viewportSize()

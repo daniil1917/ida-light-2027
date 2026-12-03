@@ -24,7 +24,6 @@ import { CelebrationController } from '../effects/CelebrationController'
 import { AdaptiveQuality } from './AdaptiveQuality'
 import { InstancedMesh, type BufferAttribute } from 'three'
 import { preloadConfetti } from '../effects/ConfettiLayer'
-import { GREETINGS } from '../game/greetings'
 import { PostcardTransition } from './PostcardTransition'
 
 
@@ -83,10 +82,6 @@ function SceneReady() {
     // Parsing the finale UI/library at floor 17 interrupted the moving floor.
     // Prepare them during loading, alongside the geometry and shader warmup.
     if (useGameStore.getState().state === 'loading') {
-      // Warm the first approved card without blocking play or re-decoding on collapse.
-      const postcard = new Image()
-      postcard.src = GREETINGS[0].artwork
-      void postcard.decode().catch(() => {})
       void Promise.all([preloadConfetti(), import('../ui/ida/GreetingCard'), renderer.compileAsync(scene, camera)]).then(() => {
       if (!active) return
       useAssetLoading.setState({ progress: 100 })
