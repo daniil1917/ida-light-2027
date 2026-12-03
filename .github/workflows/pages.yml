@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -38,7 +38,8 @@ jobs:
           PLAYWRIGHT_CHROMIUM_CHANNEL: chromium
           GAME_URL: http://127.0.0.1:5173/?quality=mobile
         run: |
-          npx playwright install --with-deps chromium
+          # GitHub's Ubuntu runner already ships Chrome's system libraries.
+          npx playwright install chromium
           ./node_modules/.bin/vite --host 127.0.0.1 &
           trap 'kill $!' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null http://127.0.0.1:5173/
