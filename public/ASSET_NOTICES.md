@@ -34,3 +34,5 @@ Fluid Functionalism UI source: MIT, Copyright (c) 2026 Micka Touillaud. Registry
 0.14.0: Original project tower balance calculation and Rapier compound-body collapse. The user-supplied Panelka website is a behavioral reference only; no code, models or UI copied. Existing asset licenses and lightmaps remain unchanged.
 
 0.15.0: Original balance tuning and instability counter; existing Fluid Badge and Elevated reused, no new UI library or visual assets.
+
+Interface sounds are generated with the unmodified Web Audio module from [mishanaer/sound](https://github.com/mishanaer/sound/blob/5642f509b8cf20176c25f0d237db79f45ebad182/assets/ui-sounds.js). The author describes copying the module into apps in the [sound skill](https://github.com/mishanaer/sound/blob/5642f509b8cf20176c25f0d237db79f45ebad182/SKILL.md).

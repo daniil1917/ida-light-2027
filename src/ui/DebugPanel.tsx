@@ -10,7 +10,6 @@ import { GAME_CONFIG } from '../game/gameConfig'
 import { swingPosition } from '../game/swing'
 import { getDifficulty } from '../game/difficulty'
 import { useSceneStats } from '../scene/debugStats'
-import { audioManager } from '../audio/AudioManager'
 import { useCelebrationStore } from '../effects/celebrationStore'
 import { GREETINGS } from '../game/greetings'
 import { useState } from 'react'
@@ -35,7 +34,7 @@ export default function DebugPanel() {
   const spawnSide = useGameStore(s => s.spawnSide)
   const difficulty = getDifficulty(count + 1)
   const canRelease = ['tutorial', 'playing'].includes(state) && phase === 'swinging' && !paused
-  const releaseAt = (offset: number) => { audioManager.userGesture(); useGameStore.getState().release((useGameStore.getState().floors.at(-1)?.x ?? 0) + offset) }
+  const releaseAt = (offset: number) => useGameStore.getState().release((useGameStore.getState().floors.at(-1)?.x ?? 0) + offset)
   if (hidden) return null
   return <Elevated offset={2} className="debug-panel rounded-xl"><Accordion><AccordionItem value="settings"><AccordionTrigger>Настройки разработки</AccordionTrigger>
     <AccordionContent>

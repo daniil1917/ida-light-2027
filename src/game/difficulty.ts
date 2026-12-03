@@ -1,13 +1,12 @@
 import { GAME_CONFIG } from './gameConfig'
 
 export const DIFFICULTY_STAGES = [
-  { from: 1, to: 3, speed: [1.175, 1.258], amplitude: [1.75, 1.8] },
-  { from: 4, to: 6, speed: [1.29, 1.404], amplitude: [1.8, 1.9] },
-  { from: 7, to: 10, speed: [1.435, 1.55], amplitude: [1.9, 2] },
-  { from: 11, to: 13, speed: [1.57, 1.664], amplitude: [2, 2.1] },
-  { from: 14, to: 14, speed: [1.737, 1.737], amplitude: [2.15, 2.15] },
+  { from: 1, to: 3, speed: [GAME_CONFIG.swingSpeed, 1.33], amplitude: [1.8, 1.87] },
+  { from: 4, to: 6, speed: [1.37, 1.49], amplitude: [1.89, 1.97] },
+  { from: 7, to: 9, speed: [1.54, 1.66], amplitude: [2, 2.08] },
+  { from: 10, to: 11, speed: [1.73, 1.79], amplitude: [2.12, 2.16] },
   // The last floor keeps the rhythm of the final stage.
-  { from: GAME_CONFIG.targetFloors, to: GAME_CONFIG.targetFloors, speed: [1.737, 1.737], amplitude: [2.15, 2.15] },
+  { from: GAME_CONFIG.targetFloors, to: GAME_CONFIG.targetFloors, speed: [1.79, 1.79], amplitude: [2.16, 2.16] },
 ] as const
 
 export function getDifficulty(floor: number) {

@@ -4,7 +4,7 @@ import { CuboidCollider, RigidBody, useAfterPhysicsStep, type RapierCollider, ty
 import { Group } from 'three'
 import { GAME_CONFIG as G } from '../../game/gameConfig'
 import { useGameStore } from '../../game/store'
-import { swingPosition } from '../../game/swing'
+import { recordSwingFrame, swingPosition } from '../../game/swing'
 import { useMotionDiagnostics } from './motionDiagnostics'
 
 export function ActiveFloor({ object }: { object: RefObject<Group | null> }) {
@@ -45,10 +45,13 @@ export function ActiveFloor({ object }: { object: RefObject<Group | null> }) {
   }, [attemptId, phase, releaseX, spawnY, falling, visible])
   useFrame(frame => {
     if (phase !== 'swinging' || !carrier.current || !body.current) return
+    const game = useGameStore.getState()
+    if (game.phase !== 'swinging' || game.attemptId !== attemptId) return
     const x = swingPosition(frame.clock.oldTime)
     carrier.current.position.set(x, spawnY, 0)
     body.current.setTranslation({ x, y: spawnY, z: 0 }, false)
     object.current?.position.set(x, spawnY, 0)
+    recordSwingFrame(attemptId, x)
   }, -10)
   useFrame(() => {
     if (falling && object.current && carrier.current) {

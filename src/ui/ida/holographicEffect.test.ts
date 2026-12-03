@@ -52,14 +52,14 @@ function key(target: EventTarget, key: string) {
   target.dispatchEvent(event)
   return event
 }
-it('keeps drawing at a stationary hovered corner and stops after leaving', () => {
+it('settles at a stationary hovered corner and resets after leaving', () => {
   const { scene, card, canvas } = mount()
   expect(canvas.hidden).toBe(true) // Static artwork survives missing WebGL.
   scene.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 289, clientY: 0 }))
   flush()
-  expect(card.style.transform).toContain('rotateX(9.0000deg)')
-  expect(card.style.transform).toContain('rotateY(9.0000deg)')
-  expect(frames.size).toBe(1)
+  expect(rotation(card)[0]).toBeCloseTo(9, 2)
+  expect(rotation(card)[1]).toBeCloseTo(9, 2)
+  expect(frames.size).toBe(0)
   scene.dispatchEvent(new Event('pointerleave')); flush()
   expect(card.style.transform).toContain('scale(1.00000)')
   expect(frames.size).toBe(0)
@@ -81,14 +81,14 @@ it('retains the light through a full pointer path to all corners, including uppe
     scene.dispatchEvent(Object.assign(new Event('pointermove'), { clientX, clientY }))
     flush()
     expect(card.style.transform).toContain('scale(1.02500)')
-    expect(frames.size).toBe(1)
+    expect(frames.size).toBe(0)
   }
-  expect(card.style.transform).toContain('rotateX(8.912')
-  expect(card.style.transform).toContain('rotateY(-8.875')
+  expect(rotation(card)[0]).toBeCloseTo((.5 - 2 / 410) * 18, 2)
+  expect(rotation(card)[1]).toBeCloseTo((2 / 289 - .5) * 18, 2)
   effect.setPaused(true)
   expect(frames.size).toBe(0)
   effect.setPaused(false); flush()
-  expect(frames.size).toBe(1)
+  expect(frames.size).toBe(0)
   scene.dispatchEvent(new Event('pointerleave')); flush()
   expect(frames.size).toBe(0)
 })

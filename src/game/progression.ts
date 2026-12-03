@@ -4,9 +4,9 @@ import { GAME_CONFIG } from './gameConfig'
 export const PROGRESSION_STAGES = [
   { to: 3, background: brand.colors.black, windowRatio: 0.55, ambientIntensity: 2.2, keyIntensity: 3.6 },
   { to: 6, background: brand.colors.black, windowRatio: 0.65, ambientIntensity: 2, keyIntensity: 3.4 },
-  { to: 10, background: brand.colors.black, windowRatio: 0.75, ambientIntensity: 1.8, keyIntensity: 3.2 },
-  { to: 13, background: brand.colors.black, windowRatio: 0.85, ambientIntensity: 1.6, keyIntensity: 3 },
-  { to: 14, background: brand.colors.black, windowRatio: 0.93, ambientIntensity: 1.5, keyIntensity: 2.9 },
+  { to: 9, background: brand.colors.black, windowRatio: 0.75, ambientIntensity: 1.8, keyIntensity: 3.2 },
+  { to: 10, background: brand.colors.black, windowRatio: 0.85, ambientIntensity: 1.6, keyIntensity: 3 },
+  { to: 11, background: brand.colors.black, windowRatio: 0.93, ambientIntensity: 1.5, keyIntensity: 2.9 },
   { to: GAME_CONFIG.targetFloors, background: brand.colors.black, windowRatio: 1, ambientIntensity: 1.5, keyIntensity: 2.9 },
 ] as const
 

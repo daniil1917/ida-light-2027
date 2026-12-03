@@ -3,7 +3,7 @@ import construction from './constructionConfig.json'
 export const GAME_CONFIG = {
   ...construction,
   campaignId: 'ida-2027',
-  targetFloors: 15,
+  targetFloors: 12,
   maxLives: 3,
   restartDelayMs: 2500,
   collapseDelayMs: 3500,
@@ -11,7 +11,7 @@ export const GAME_CONFIG = {
   jointBalanceReserve: 0.6 * (3.72 / 3),
   foundationMass: 4,
   perfectOverlap: 0.94,
-  successOverlap: 0.62,
+  successOverlap: 0.64,
   floorWidth: 3.72,
   floorDepth: 3.22,
   floorHeight: 1.35,
@@ -22,7 +22,7 @@ export const GAME_CONFIG = {
   successDelayMs: 650,
   retryDelayMs: 750,
   floorTimeoutSeconds: 4,
-  swingSpeed: 1.175,
-  swingAmplitude: 1.75 * (3.72 / 3),
+  swingSpeed: 1.23,
+  swingAmplitude: 1.8 * (3.72 / 3),
   swingPhase: Math.PI / 2,
 } as const

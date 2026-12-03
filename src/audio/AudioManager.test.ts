@@ -1,65 +1,53 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-const mock = vi.hoisted(() => ({ players: [] as Array<{ play: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; state: ReturnType<typeof vi.fn>; playing: ReturnType<typeof vi.fn> }>, resume: vi.fn().mockResolvedValue(undefined) }))
-vi.mock('howler', () => ({
-  Howler: { ctx: { state: 'suspended', resume: mock.resume } },
-  Howl: class {
-    play = vi.fn()
-    pause = vi.fn()
-    stop = vi.fn()
-    state = vi.fn().mockReturnValue('loaded')
-    playing = vi.fn().mockReturnValue(false)
-    constructor() { mock.players.push(this) }
-  },
-}))
 import { AudioManager } from './AudioManager'
-beforeEach(() => { mock.players.length = 0; vi.clearAllMocks() })
+import { playUISound } from './ui-sounds.js'
+
+vi.mock('./ui-sounds.js', () => ({ playUISound: vi.fn() }))
+beforeEach(() => vi.clearAllMocks())
 
 describe('audio lifecycle', () => {
-  it('allocates no audio and plays nothing before a user gesture', () => {
+  it('does not emit landing feedback before a user gesture', () => {
     const audio = new AudioManager()
     audio.configure(true, true)
-    audio.play()
-    expect(mock.players).toHaveLength(0)
+    audio.playLanding(true)
+    expect(playUISound).not.toHaveBeenCalled()
   })
-  it('reuses one effects player across replay and never creates background audio', () => {
+
+  it('uses the Deslop presets for the main action, toggle and two levels of landing', () => {
     const audio = new AudioManager()
-    for (let i = 0; i < 20; i++) {
-      audio.userGesture()
-      audio.configure(true, true)
-      audio.play()
-      audio.configure(true, false)
-    }
-    expect(mock.players).toHaveLength(1)
+    audio.userGesture('tap')
+    audio.configure(true, true)
+    audio.playLanding(false)
+    audio.playLanding(true)
+    audio.userGesture('toggle')
+    expect(vi.mocked(playUISound).mock.calls).toEqual([
+      ['tap'], ['tick', .8], ['tick', 1], ['toggle'],
+    ])
   })
-  it('mutes feedback when sound is off', () => {
+
+  it('stays silent when muted and resumes only on the next event', () => {
     const audio = new AudioManager()
-    audio.userGesture()
     audio.configure(false, true)
-    audio.play()
-    expect(mock.players[0].play).not.toHaveBeenCalled()
-    expect(mock.players[0].stop).toHaveBeenCalled()
-  })
-  it('never queues effects while assets are loading', () => {
-    const audio = new AudioManager()
-    audio.userGesture()
+    audio.userGesture('tap')
+    audio.playLanding(false)
     audio.configure(true, true)
-    mock.players[0].state.mockReturnValue('loading')
-    audio.play()
-    expect(mock.players[0].play).not.toHaveBeenCalled()
+    audio.playLanding(true)
+    expect(playUISound).not.toHaveBeenCalled()
+
+    audio.userGesture('toggle')
+    audio.configure(false, true)
+    audio.playLanding(true)
+    expect(playUISound).toHaveBeenCalledExactlyOnceWith('toggle')
   })
-  it('stops effects while paused and resumes only on the next game event', () => {
+
+  it('does not play or queue landing feedback while paused or in the background', () => {
     const audio = new AudioManager()
-    audio.userGesture()
-    audio.configure(true, true)
-    audio.play()
-    expect(mock.players[0].play).toHaveBeenCalledTimes(1)
+    audio.userGesture('tap')
     audio.configure(true, false)
-    audio.play()
-    expect(mock.players[0].stop).toHaveBeenCalled()
-    expect(mock.players[0].play).toHaveBeenCalledTimes(1)
+    audio.playLanding(true)
     audio.configure(true, true)
-    expect(mock.players[0].play).toHaveBeenCalledTimes(1)
-    audio.play()
-    expect(mock.players[0].play).toHaveBeenCalledTimes(2)
+    expect(playUISound).toHaveBeenCalledExactlyOnceWith('tap')
+    audio.playLanding(true)
+    expect(playUISound).toHaveBeenLastCalledWith('tick', 1)
   })
 })

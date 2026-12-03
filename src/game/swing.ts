@@ -3,6 +3,18 @@ import { useDevSettings } from './devSettings'
 import { useGameStore } from './store'
 import { getDifficulty } from './difficulty'
 
+const displayedSwing = { attemptId: -1, x: 0 }
+
+export function recordSwingFrame(attemptId: number, x: number) {
+  displayedSwing.attemptId = attemptId
+  displayedSwing.x = x
+}
+
+export function releaseDisplayedFloor() {
+  const game = useGameStore.getState()
+  game.release(displayedSwing.attemptId === game.attemptId ? displayedSwing.x : swingPosition())
+}
+
 export function swingPosition(now = performance.now()): number {
   const game = useGameStore.getState()
   const settings = useDevSettings.getState()

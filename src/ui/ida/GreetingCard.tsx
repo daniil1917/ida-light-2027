@@ -34,7 +34,7 @@ export default function GreetingCard() {
         <IdaButton trailingIcon={defaultIcons['arrow-down']} type={undefined} asChild>
           <a href={greeting.artwork} download={`ida-light-2027-${greeting.id}.png`} onClick={() => setDownloadRequested(true)}>Сохранить открытку</a>
         </IdaButton>
-        <IdaButton trailingIcon={defaultIcons['rotate-ccw']} variant="secondary" className="postcard-replay" onClick={() => { audioManager.userGesture(); useGameStore.getState().start() }}>Построить ещё раз</IdaButton>
+        <IdaButton trailingIcon={defaultIcons['rotate-ccw']} variant="secondary" className="postcard-replay" onClick={() => { audioManager.userGesture('tap'); useGameStore.getState().start() }}>Построить ещё раз</IdaButton>
         {downloadRequested && <p className="postcard-status">Если файл не скачался, <a href={greeting.artwork} target="_blank" rel="noopener noreferrer" className="underline">открой оригинал</a>.</p>}
       </motion.div>
     </div>

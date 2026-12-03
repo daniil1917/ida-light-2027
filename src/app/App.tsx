@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from 're
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { TelegramProvider } from '../telegram/TelegramProvider'
 import { useGameStore } from '../game/store'
-import { swingPosition } from '../game/swing'
+import { releaseDisplayedFloor } from '../game/swing'
 import { GAME_CONFIG } from '../game/gameConfig'
 import { detectPerformanceMode } from './performanceConfig'
 import { IntroScreen } from '../ui/IntroScreen'
@@ -13,7 +13,6 @@ import { UnsupportedDevice } from '../ui/ida/UnsupportedDevice'
 import { SoundToggle } from '../ui/ida/SoundToggle'
 import { PauseToggle } from '../ui/ida/PauseToggle'
 import { AudioProvider } from '../audio/AudioProvider'
-import { audioManager } from '../audio/AudioManager'
 import { useCelebrationStore } from '../effects/celebrationStore'
 import { ConfettiLayer } from '../effects/ConfettiLayer'
 import { isFinalState } from '../game/types'
@@ -53,6 +52,7 @@ function GameLifecycle() {
   const mistakes = useGameStore(s => s.mistakes)
   const collapse = useGameStore(s => s.collapse)
   const floors = useGameStore(s => s.floors)
+  const floorDelay = useRef<{ attemptId: number; remaining: number } | null>(null)
   useEffect(() => {
     if (state !== 'loading' || !webGLSupported) return
     const timeout = window.setTimeout(() => {
@@ -63,9 +63,19 @@ function GameLifecycle() {
   }, [state])
   useEffect(() => {
     if (state !== 'playing' || paused || !['fail', 'success', 'perfect', 'collapse'].includes(phase)) return
-    const timer = window.setTimeout(() => useGameStore.getState().nextFloor(attemptId),
-      phase === 'collapse' && collapse ? collapseDurationMs(floors, collapse) : phase === 'fail' ? mistakes >= GAME_CONFIG.maxLives ? GAME_CONFIG.restartDelayMs : GAME_CONFIG.retryDelayMs : GAME_CONFIG.successDelayMs)
-    return () => window.clearTimeout(timer)
+    if (floorDelay.current?.attemptId !== attemptId) {
+      const retryDelay = mistakes >= GAME_CONFIG.maxLives ? GAME_CONFIG.restartDelayMs : GAME_CONFIG.retryDelayMs
+      const remaining = phase === 'collapse' && collapse ? collapseDurationMs(floors, collapse)
+        : phase === 'fail' ? retryDelay : GAME_CONFIG.successDelayMs
+      floorDelay.current = { attemptId, remaining }
+    }
+    const delay = floorDelay.current
+    const startedAt = performance.now()
+    const timer = window.setTimeout(() => useGameStore.getState().nextFloor(attemptId), delay.remaining)
+    return () => {
+      window.clearTimeout(timer)
+      delay.remaining = Math.max(0, delay.remaining - (performance.now() - startedAt))
+    }
   }, [phase, state, attemptId, paused, mistakes, floors, collapse])
   useEffect(() => { useGameStore.setState({ performanceMode: detectPerformanceMode() }) }, [])
   return null
@@ -79,15 +89,14 @@ export default function App() {
   const playing = state === 'playing' || state === 'tutorial'
   const sceneArea = useRef<HTMLDivElement>(null)
   useEffect(() => { if (playing) sceneArea.current?.focus({ preventScroll: true }) }, [playing])
-  const drop = () => { audioManager.userGesture(); useGameStore.getState().release(swingPosition()) }
   return <MotionConfig reducedMotion="user"><TelegramProvider /><GameLifecycle /><AudioProvider />
     <main className="game-shell" aria-label="Построй 2027" data-state={state}>
       <div className="winter-backdrop" aria-hidden="true" />
       <div ref={sceneArea} className="scene-area" role={playing ? 'button' : undefined} tabIndex={playing ? 0 : -1}
         aria-label={playing ? 'Установить этаж' : 'Архитектурная 3D-сцена'}
-        onPointerDown={playing ? event => { if (event.button === 0) drop() } : undefined}
-        onClick={playing ? event => { if (event.detail === 0) drop() } : undefined}
-        onKeyDown={e => { if (playing && !e.repeat && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); drop() } }}>
+        onPointerDown={playing ? event => { if (event.button === 0) releaseDisplayedFloor() } : undefined}
+        onClick={playing ? event => { if (event.detail === 0) releaseDisplayedFloor() } : undefined}
+        onKeyDown={e => { if (playing && !e.repeat && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); releaseDisplayedFloor() } }}>
         {webGLSupported && state !== 'error' && <SceneErrorBoundary><Suspense fallback={null}><GameCanvas /></Suspense></SceneErrorBoundary>}
       </div>
       <header className="brand-header" inert={state === 'loading' || state === 'error' || !webGLSupported}><img className="brand-logo" src={publicAsset('branding/ida-logo.svg')} alt="Ида Лайт" width="132" height="21" />
