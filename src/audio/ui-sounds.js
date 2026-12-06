@@ -1,5 +1,5 @@
 // It deliberately keeps the source behavior: no files, no preload, no state
-// except one lazy AudioContext, random noise per playback, and Reduce Motion.
+// except one shared AudioContext, random noise per playback, and Reduce Motion.
 
 let audioContext = null;
 
@@ -59,13 +59,22 @@ const effects = {
   },
 };
 
+export function prepareUISound() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  try {
+    return audioContext ||= new AudioContext();
+  } catch {
+    return null;
+  }
+}
+
 /** Exact source-site entry point: `playUISound('tap')`. */
 export function playUISound(name, intensity = 1) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const context = prepareUISound();
+  if (!context) return;
   try {
-    audioContext ||= new AudioContext();
-    if (audioContext.state === 'suspended') audioContext.resume();
-    effects[name](audioContext, audioContext.currentTime, intensity);
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    effects[name](context, context.currentTime, intensity);
   } catch {
     // Same intentional no-op failure behavior as the source site.
   }

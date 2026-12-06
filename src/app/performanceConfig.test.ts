@@ -2,18 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { qualityPreset, renderDpr, MAX_QUALITY, WINTER_PROFILE } from './performanceConfig'
 
 describe('render resolution', () => {
-  it('ships desktop quality by default, without a touch-screen downgrade', () => {
+  it('keeps full resolution and assets unless a lighter preset is requested', () => {
     expect(qualityPreset('')).toBe('high')
     expect(qualityPreset('?v=0.24.0')).toBe('high')
     expect(qualityPreset('?quality=unknown')).toBe('high')
+    expect(qualityPreset('?quality=high')).toBe('high')
     expect(MAX_QUALITY).toBe(true)
     expect(WINTER_PROFILE).toBe('high')
     expect(qualityPreset('?quality=auto')).toBe('auto')
     expect(qualityPreset('?quality=mobile')).toBe('mobile')
   })
-  it.each([[320, 568], [390, 844], [430, 932]])('renders mobile %s×%s as sharply as the desktop high preset', (width, height) => {
+  it.each([[320, 568], [390, 844], [430, 932]])('limits the adaptive buffer on mobile %s×%s', (width, height) => {
     expect(renderDpr('high', true, 3, width, height)).toBe(3)
-    expect(renderDpr('high', false, 3, width, height)).toBe(3)
+    expect(renderDpr('high', false, 3, width, height)).toBe(2)
   })
   it('supersamples an explicit high preset even on a standard screen', () => {
     expect(renderDpr('high', true, 1, 600, 844)).toBe(3)

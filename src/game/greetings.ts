@@ -23,16 +23,27 @@ export const GREETINGS: readonly Greeting[] = [
     alt: 'Пиксельный город с тремя этапами строительства. 2027. Новый уровень. Достижение разблокировано! Команда совершила апгрейд: ещё больше проектов, сделок и общих побед! С Новым годом!' },
 ]
 export const findGreeting = (id: string | null): Greeting | undefined => GREETINGS.find(greeting => greeting.id === id)
+const priorityGreetingIds = new Set(['metal-tree', 'winter-wish', 'vintage-rates', 'pixel-achievement'])
+const seenPriorityKey = 'greeting-priority-v1'
+const seenPriorityGreetings = new Set<string>()
 let lastGreetingId: string | null = null
 
-/** Draw once per completed house, excluding the previous win's card. */
+/** Draw unseen new cards first, then draw from the full collection. */
 export function selectGreeting(): Greeting {
   const previous = lastGreetingId ?? readPreference('last-greeting')
     ?? readPreference('greeting:reindeer,paper-tree')
     ?? readPreference('greeting')
-  const alternatives = GREETINGS.filter(greeting => greeting.id !== previous)
-  const choices = alternatives.length ? alternatives : GREETINGS
+  for (const id of readPreference(seenPriorityKey)?.split(',') ?? []) {
+    if (priorityGreetingIds.has(id)) seenPriorityGreetings.add(id)
+  }
+  const eligible = GREETINGS.filter(greeting => greeting.id !== previous)
+  const unseen = eligible.filter(({ id }) => priorityGreetingIds.has(id) && !seenPriorityGreetings.has(id))
+  const choices = unseen.length ? unseen : eligible
   const selected = choices[Math.floor(Math.random() * choices.length)]
+  if (priorityGreetingIds.has(selected.id) && !seenPriorityGreetings.has(selected.id)) {
+    seenPriorityGreetings.add(selected.id)
+    writePreference(seenPriorityKey, [...seenPriorityGreetings].join(','))
+  }
   lastGreetingId = selected.id
   writePreference('last-greeting', selected.id)
   return selected

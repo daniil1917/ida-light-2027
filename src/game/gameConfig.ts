@@ -16,7 +16,7 @@ export const GAME_CONFIG = {
   floorDepth: 3.22,
   floorHeight: 1.35,
   baseHeight: 1.35,
-  dropHeight: 3.9,
+  dropHeight: 4.25,
   gravity: -12,
   supportThickness: 0.12,
   successDelayMs: 650,

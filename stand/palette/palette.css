@@ -1,0 +1,119 @@
+[data-scene-palette="pastel"] .winter-backdrop {
+  background:
+    radial-gradient(ellipse 78% 30% at -10% 92%, #ffdae4, transparent),
+    radial-gradient(ellipse 75% 24% at 108% 99%, #fad7e5, transparent),
+    radial-gradient(ellipse 86% 34% at 96% 69%, #b4c6ff, transparent),
+    linear-gradient(176deg, #5b96ef 2%, #8bb0f9 19%, #bfcbfc 43%, #d9d3fc 67%, #e4d3f3 84%, #fedbdf 98%);
+}
+
+[data-scene-palette="pastel"] .winter-backdrop::after {
+  content: none;
+}
+
+[data-scene-palette="pastel"] .intro-copy {
+  color: #172f57;
+  max-inline-size: 24rem;
+}
+
+[data-scene-palette="pastel"] .intro-copy p,
+[data-scene-palette="pastel"] .intro-copy .title-dot {
+  color: inherit;
+}
+
+[data-scene-lighting="relit"] .game-shell {
+  --palette-blue-end: max(24%, calc(clamp(183px, 115px + 13.5vw, 200px) + var(--ida-safe-top)));
+  --palette-rise: calc(100% - var(--palette-blue-end));
+  --palette-right-mix: linear-gradient(90deg, transparent, rgb(0 0 0 / 3%) 18%, rgb(0 0 0 / 10%) 36%, rgb(0 0 0 / 24%) 54%, rgb(0 0 0 / 46%) 70%, rgb(0 0 0 / 72%) 85%, #000);
+  --palette-copy-top: calc(var(--ida-gutter) + var(--palette-copy-offset, 84px) + var(--ida-safe-top));
+}
+
+/* The right of the reference is lighter in the sky and cooler near the ground.
+   Blend two continuous vertical palettes to carry that difference across the whole frame. */
+[data-scene-lighting="relit"] .winter-backdrop {
+  background: linear-gradient(180deg var(--palette-interpolation,),
+    #4269b8,
+    #446dbd calc(var(--palette-blue-end) * .55),
+    #466ebd var(--palette-blue-end),
+    #567ccd calc(var(--palette-blue-end) + var(--palette-rise) * .075),
+    #698ed9 calc(var(--palette-blue-end) + var(--palette-rise) * .15),
+    #809fe5 calc(var(--palette-blue-end) + var(--palette-rise) * .25),
+    #a7b5f0 calc(var(--palette-blue-end) + var(--palette-rise) * .395),
+    #c4c5f8 calc(var(--palette-blue-end) + var(--palette-rise) * .51),
+    #e8d5f7 calc(var(--palette-blue-end) + var(--palette-rise) * .70),
+    #f7dbf2 calc(var(--palette-blue-end) + var(--palette-rise) * .84),
+    #fdddf0);
+}
+
+[data-scene-lighting="relit"] .winter-backdrop::after {
+  content: '';
+  mask-image: var(--palette-right-mix);
+  background: linear-gradient(180deg var(--palette-interpolation,),
+    #5e86d2,
+    #6a91da calc(var(--palette-blue-end) * .55),
+    #7299e2 var(--palette-blue-end),
+    #7ca0e7 calc(var(--palette-blue-end) + var(--palette-rise) * .12),
+    #89a9ef calc(var(--palette-blue-end) + var(--palette-rise) * .22),
+    #a5b8f8 calc(var(--palette-blue-end) + var(--palette-rise) * .395),
+    #bbc3fc calc(var(--palette-blue-end) + var(--palette-rise) * .50),
+    #d1cefc calc(var(--palette-blue-end) + var(--palette-rise) * .70),
+    #e6d5f7 calc(var(--palette-blue-end) + var(--palette-rise) * .84),
+    #f6daf2);
+}
+
+@supports (background: linear-gradient(180deg in oklab, black, white)) {
+  [data-scene-lighting="relit"] .game-shell { --palette-interpolation: in oklab; }
+}
+
+@media (max-width: 479px) {
+  [data-scene-lighting="relit"] .game-shell {
+    --palette-right-mix: linear-gradient(90deg, transparent 8%, rgb(0 0 0 / 8%) 52%, rgb(0 0 0 / 12%) 73%, #000);
+  }
+}
+
+@media (max-height: 680px) {
+  [data-scene-lighting="relit"] .game-shell {
+    --palette-copy-offset: 70px;
+  }
+}
+
+@media (min-width: 480px) and (min-height: 481px) {
+  [data-scene-lighting="relit"] .intro h1 {
+    font-size: clamp(38px, 8.15vw, 48px);
+    margin-block-end: 6px;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 480px) {
+  [data-scene-lighting="relit"] .game-shell {
+    --palette-blue-end: calc(185px + var(--ida-safe-top));
+  }
+}
+
+@media (min-width: 480px) and (min-height: 481px) {
+  [data-scene-lighting="relit"] .game-shell {
+    --palette-copy-offset: 76px;
+  }
+}
+
+@media (max-height: 480px) {
+  [data-scene-lighting="relit"] .game-shell {
+    --palette-copy-offset: 60px;
+  }
+}
+
+[data-scene-lighting="relit"] .intro-copy {
+  top: var(--palette-copy-top);
+  color: var(--ida-white);
+}
+
+[data-scene-lighting="relit"] .snowfall {
+  z-index: 0;
+}
+
+[data-scene-lighting="relit"] .snowfall::before {
+  background-image: url('./snow-far.png');
+}
+
+[data-scene-lighting="relit"] .snowfall::after {
+  background-image: url('./snow-near.png');
+}

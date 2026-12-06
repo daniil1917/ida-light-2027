@@ -5,6 +5,7 @@ import type { Group } from 'three'
 import { useGameStore } from '../game/store'
 import { GAME_CONFIG as G } from '../game/gameConfig'
 import { CELEBRATION } from '../effects/celebrationConfig'
+import { useCelebrationStore } from '../effects/celebrationStore'
 import { CRANE_BOOM_HEIGHT } from './craneLayout'
 
 /** Recede the finished miniature behind the card. Snow and sky stay continuous. */
@@ -35,7 +36,9 @@ export function PostcardTransition({ children }: { children: ReactNode }) {
     const pivotY = (CRANE_BOOM_HEIGHT + game.currentFloor * G.floorHeight) / 2
     group.current.scale.setScalar(scale)
     group.current.position.set(0, pivotY * (1 - scale), 0)
+    const justHidden = p === 1 && group.current.visible
     group.current.visible = p < 1
+    if (justHidden) useCelebrationStore.setState({ hiddenSceneSession: game.sessionId })
   }, -1)
   return <group ref={group} name="Finished house to postcard">{children}</group>
 }

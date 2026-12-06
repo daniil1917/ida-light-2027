@@ -3,7 +3,8 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { runtimeNotices } from './scripts/runtime-notices.mjs'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  build: ['freeze', 'palette'].includes(mode) ? { rollupOptions: { input: `stand/${mode}/index.html` } } : undefined,
   plugins: [react(), tailwindcss(), {
     name: 'ida-runtime-notices',
     async generateBundle(_, bundle) {
@@ -24,4 +25,4 @@ export default defineConfig({
   }],
   optimizeDeps: { include: ['@react-three/postprocessing', 'postprocessing', 'canvas-confetti', '@radix-ui/react-dialog', '@base-ui/react/field'] },
   server: { port: 5173, strictPort: true },
-})
+}))

@@ -81,7 +81,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   release: (x) => {
     const current = get()
     if (!['tutorial', 'playing'].includes(current.state) || current.phase !== 'swinging' || current.paused || !Number.isFinite(x)) return
-    writePreference('tutorial', 'seen')
+    if (!current.hasSeenTutorial) writePreference('tutorial', 'seen')
     set({ state: 'playing', phase: 'falling', releaseX: x,
       hasSeenTutorial: true, feedback: null })
   },

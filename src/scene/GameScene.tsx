@@ -12,12 +12,10 @@ import { Crane } from './Crane'
 import { ActiveFloor } from './tower/ActiveFloor'
 import { FloorInstances } from './tower/FloorInstances'
 import { useSceneStats } from './debugStats'
-import { Preload } from '@react-three/drei'
 import { WinterAssets } from './WinterAssets'
 import { WinterShadows } from './WinterShadows'
 import { WinterGlows } from './WinterGlows'
 import { City } from './City'
-import { Snow } from './Snow'
 import { Roof } from './Roof'
 import { useAssetLoading } from '../assets/loadingStore'
 import { CelebrationController } from '../effects/CelebrationController'
@@ -79,8 +77,8 @@ function SceneReady() {
   }, -100)
   useEffect(() => {
     let active = true
-    // Parsing the finale UI/library at floor 17 interrupted the moving floor.
-    // Prepare them during loading, alongside the geometry and shader warmup.
+    // Warm up the finale and every material during loading. compileAsync also
+    // visits hidden meshes, so the scene needs no separate cubemap pre-render.
     if (useGameStore.getState().state === 'loading') {
       void Promise.all([preloadConfetti(), import('../ui/ida/GreetingCard'), renderer.compileAsync(scene, camera)]).then(() => {
       if (!active) return
@@ -98,21 +96,24 @@ function SceneReady() {
   return null
 }
 
-export function GameScene() {
+export function GameScene({ pastel, relitAssets }: { pastel: boolean; relitAssets?: string[] }) {
   const paused = useGameStore(s => s.paused)
   const phase = useGameStore(s => s.phase)
-  const collapsing = useGameStore(s => s.collapse !== null)
   const debug = useDevSettings(s => s.physicsDebug)
   const gravity = useDevSettings(s => s.gravity)
   const complete = useGameStore(s => isFinalState(s.state))
   return <>
-    <AdaptiveQuality /><CelebrationController /><GameCamera /><Lighting /><Snow />
-    <PostcardTransition><WinterAssets><Crane /><City /><WinterShadows /><WinterGlows />
-    <FloorInstances moving={(fallingTower, activeFloor) => <Physics key={collapsing ? 'collapse' : 'building'} gravity={[0, import.meta.env.DEV ? gravity : GAME_CONFIG.gravity, 0]} timeStep={1 / 60} updatePriority={-10}
+    <AdaptiveQuality /><CelebrationController /><GameCamera /><Lighting pastel={pastel} relit={Boolean(relitAssets)} />
+    <PostcardTransition><WinterAssets pastel={pastel} relitAssets={relitAssets}><Crane /><City />
+    <WinterShadows pastel={pastel} relit={Boolean(relitAssets)} />
+    <FloorInstances moving={(fallingTower, activeFloor) => <>
+      <WinterGlows pastel={pastel} relit={Boolean(relitAssets)} activeFloor={activeFloor} />
+      <Physics gravity={[0, import.meta.env.DEV ? gravity : GAME_CONFIG.gravity, 0]} timeStep={1 / 60} updatePriority={-10}
       paused={paused || !['falling', 'fail', 'collapse'].includes(phase)} debug={import.meta.env.DEV && debug}>
-      <TowerSupport /><ActiveFloor object={activeFloor} />{fallingTower}<SceneReady />
-    </Physics>} />
-    <Roof active={complete} /><Preload all />
+        <TowerSupport /><ActiveFloor object={activeFloor} />{fallingTower}<SceneReady />
+      </Physics>
+    </>} />
+    <Roof active={complete} />
     </WinterAssets></PostcardTransition>
   </>
 }

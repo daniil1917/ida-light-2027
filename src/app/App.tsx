@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { TelegramProvider } from '../telegram/TelegramProvider'
 import { useGameStore } from '../game/store'
@@ -81,29 +81,48 @@ function GameLifecycle() {
   return null
 }
 
-export default function App() {
+function Snowfall({ boosted }: { boosted: boolean }) {
+  const paused = useGameStore(s => s.paused)
+  return <div className="snowfall" aria-hidden="true" data-paused={paused} data-boosted={boosted} />
+}
+
+export default function App({ LoadingView = LoadingScreen, skipIntro = false, pastel = false, relitAssets }: {
+  LoadingView?: ComponentType<{ onReady: () => void }>
+  skipIntro?: boolean
+  pastel?: boolean
+  relitAssets?: string[]
+}) {
   const state = useGameStore(s => s.state)
   const error = useGameStore(s => s.error)
   const sessionId = useGameStore(s => s.sessionId)
   const cinematic = useCelebrationStore()
+  const [openingComplete, setOpeningComplete] = useState(false)
+  const completeOpening = useCallback(() => {
+    const game = useGameStore.getState()
+    if (game.state !== 'intro') return
+    if (skipIntro) game.start()
+    setOpeningComplete(true)
+  }, [skipIntro])
   const playing = state === 'playing' || state === 'tutorial'
+  const loading = state === 'loading' || (state === 'intro' && LoadingView !== LoadingScreen && !openingComplete)
   const sceneArea = useRef<HTMLDivElement>(null)
   useEffect(() => { if (playing) sceneArea.current?.focus({ preventScroll: true }) }, [playing])
   return <MotionConfig reducedMotion="user"><TelegramProvider /><GameLifecycle /><AudioProvider />
-    <main className="game-shell" aria-label="Построй 2027" data-state={state}>
+    <main className="game-shell" aria-label="Построй 2027" data-state={state} data-scene-palette={pastel ? 'pastel' : undefined}>
       <div className="winter-backdrop" aria-hidden="true" />
       <div ref={sceneArea} className="scene-area" role={playing ? 'button' : undefined} tabIndex={playing ? 0 : -1}
         aria-label={playing ? 'Установить этаж' : 'Архитектурная 3D-сцена'}
         onPointerDown={playing ? event => { if (event.button === 0) releaseDisplayedFloor() } : undefined}
         onClick={playing ? event => { if (event.detail === 0) releaseDisplayedFloor() } : undefined}
         onKeyDown={e => { if (playing && !e.repeat && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); releaseDisplayedFloor() } }}>
-        {webGLSupported && state !== 'error' && <SceneErrorBoundary><Suspense fallback={null}><GameCanvas /></Suspense></SceneErrorBoundary>}
+        {webGLSupported && state !== 'error' && <SceneErrorBoundary><Suspense fallback={null}><GameCanvas pastel={pastel} relitAssets={relitAssets} openingCovered={loading && LoadingView !== LoadingScreen} /></Suspense></SceneErrorBoundary>}
       </div>
-      <header className="brand-header" inert={state === 'loading' || state === 'error' || !webGLSupported}><img className="brand-logo" src={publicAsset('branding/ida-logo.svg')} alt="Ида Лайт" width="132" height="21" />
+      <Snowfall boosted={!cinematic.reduced && ['snow', 'confetti', 'ready'].includes(cinematic.phase)} />
+      <header className="brand-header" inert={loading || state === 'error' || !webGLSupported}><img className="brand-logo" src={publicAsset('branding/ida-logo.svg')} alt="Ида Лайт" width="132" height="21" />
         <div className="header-actions"><span className="brand-year">2027</span><PauseToggle /><SoundToggle /></div></header>
       {!webGLSupported ? <UnsupportedDevice /> : <AnimatePresence initial={false} mode="sync">
-        {state === 'loading' && <LoadingScreen key="loading" />}
-        {state === 'intro' && <IntroScreen key="intro" />}
+        {loading && <LoadingView key="loading" onReady={completeOpening} />}
+        {state === 'intro' && !loading && <IntroScreen key="intro" />}
         {playing && <GameHUD key="game" />}
         {state === 'greeting' && <SceneErrorBoundary key="greeting"><Suspense fallback={<p className="sr-only" role="status">Готовим пожелание…</p>}><GreetingCard /></Suspense></SceneErrorBoundary>}
         {state === 'error' && <ErrorScreen key="error" message={error ?? 'Открой игру снова.'} />}

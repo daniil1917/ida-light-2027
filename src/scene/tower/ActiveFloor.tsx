@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { CuboidCollider, RigidBody, useAfterPhysicsStep, type RapierCollider, type RapierRigidBody } from '@react-three/rapier'
+import { CuboidCollider, RigidBody, interactionGroups, useAfterPhysicsStep, type RapierCollider, type RapierRigidBody } from '@react-three/rapier'
 import { Group } from 'three'
 import { GAME_CONFIG as G } from '../../game/gameConfig'
 import { useGameStore } from '../../game/store'
@@ -54,16 +54,19 @@ export function ActiveFloor({ object }: { object: RefObject<Group | null> }) {
     recordSwingFrame(attemptId, x)
   }, -10)
   useFrame(() => {
-    if (falling && object.current && carrier.current) {
+    const active = object.current
+    if (!active) return
+    if (falling && carrier.current) {
       const landed = useGameStore.getState().floors.at(-1)
       if (resolved.current && landed?.id === attemptId) {
-        object.current.position.set(landed.x, landed.y, 0)
-        object.current.quaternion.identity()
+        active.position.set(landed.x, landed.y, 0)
+        active.quaternion.identity()
       } else {
-        object.current.position.copy(carrier.current.position)
-        object.current.quaternion.copy(carrier.current.quaternion)
+        active.position.copy(carrier.current.position)
+        active.quaternion.copy(carrier.current.quaternion)
       }
     }
+    if (active.visible) active.updateMatrix()
   }, -9)
   const resolve = () => {
     if (resolved.current || !body.current) return
@@ -89,7 +92,8 @@ export function ActiveFloor({ object }: { object: RefObject<Group | null> }) {
   return <><RigidBody key={attemptId} ref={body} name="falling-floor" type="dynamic" position={[0, 0, 0]} colliders={false}
     ccd enabledRotations={[false, false, false]} enabledTranslations={[true, true, false]}
     onCollisionEnter={({ other }) => { if (phase === 'falling' && other.rigidBodyObject?.name === 'tower-support') resolve() }}>
-    <CuboidCollider ref={collider} args={[G.floorWidth / 2, G.floorHeight / 2, G.floorDepth / 2]} friction={.3} restitution={0} />
+    <CuboidCollider ref={collider} args={[G.floorWidth / 2, G.floorHeight / 2, G.floorDepth / 2]}
+      collisionGroups={interactionGroups(0, [0])} friction={.3} restitution={0} />
     <group ref={physicsObject} />
   </RigidBody><group ref={object} name="ActiveFloor" visible={visible} /></>
 }

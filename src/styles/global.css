@@ -112,8 +112,11 @@ body { background: var(--ida-black); }
 .tower-balance { font-variant-numeric: tabular-nums; }
 .tower-balance strong { font-weight: 500; }
 
-.game-metrics .lives { color: var(--ida-black); }
-.game-metrics .lives svg { width: 14px; height: 14px; stroke: var(--ida-black); }
+.game-metrics { box-shadow: none; }
+.game-metrics .lives { --life-red: #ce233a; }
+.game-metrics .lives svg { width: 14px; height: 14px; }
+.game-metrics .lives .life-full { fill: var(--life-red); stroke: var(--life-red); }
+.game-metrics .lives .life-empty { stroke: #9a676c; opacity: 1; }
 .feedback-container { position: absolute; bottom: calc(84px + var(--ida-safe-bottom)); width: 100%; display: flex; justify-content: center; color: var(--ida-black); }
 .eyebrow, .intro-copy p { color: var(--ida-black); }
 .pause-label, .restart-label { inset: auto 20px calc(84px + var(--ida-safe-bottom)); padding: 14px; font-size: 14px; }
@@ -127,8 +130,15 @@ body { background: var(--ida-black); }
 
 .game-metrics .lives > span > span[aria-hidden] { display: inline-flex; align-items: center; gap: 5px; }
 
-/* A single full-screen canvas keeps snow continuous on every screen. */
 .game-shell[data-state] .scene-area { inset: 0; visibility: visible; }
+.snowfall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: .84; transition: opacity .32s ease-out; }
+.snowfall[data-boosted='true'] { opacity: 1; }
+.snowfall::before, .snowfall::after { content: ''; position: absolute; inset: -256px 0 0; background-size: 256px 256px; animation: ida-snow-fall 10s linear infinite; }
+.snowfall::before { background-image: url('./snow-far.png'); }
+.snowfall::after { background-image: url('./snow-near.png'); animation-duration: 5.2s; animation-delay: -2s; }
+.snowfall[data-paused='true']::before, .snowfall[data-paused='true']::after { animation-play-state: paused; }
+@keyframes ida-snow-fall { to { transform: translate3d(0, 256px, 0); } }
+@media (prefers-reduced-motion: reduce) { .snowfall::before, .snowfall::after { animation: none; } }
 .intro-copy { top: calc(96px + var(--ida-safe-top)); inset-inline: calc(30px + var(--ida-safe-left)) calc(30px + var(--ida-safe-right)); color: var(--ida-white); }
 .intro h1 { margin: 0 0 12px; }
 .intro-copy p, .intro .title-dot { color: var(--ida-white); }
@@ -173,6 +183,7 @@ body { background: var(--ida-black); }
 .holo-foil { z-index: 1; }
 .holo-foil[hidden] { display: none; }
 .postcard-controls { flex-shrink: 0; width: 100%; display: grid; gap: 12px; pointer-events: auto; }
+.postcard-controls > :is(button, a) { font-size: 1rem; line-height: 1.25; font-weight: 400; }
 .postcard-replay { --foreground: var(--ida-black); --tint: var(--ida-white); --tint-hover: var(--ida-lightGray); color: var(--ida-black); }
 .postcard-status { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ida-black); text-align: center; }
 .postcard-status a { white-space: nowrap; }

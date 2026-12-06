@@ -10,7 +10,7 @@ export function IntroScreen() {
   return <motion.section className="intro" inert={!active} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .2, ease: 'easeOut' }}>
     <div className="intro-copy">
       <h1>Построй <span>2027<span className="title-dot">.</span></span></h1>
-      <p>Построй дом из {GAME_CONFIG.targetFloors} этажей и&nbsp;открой новогоднее&nbsp;пожелание.</p>
+      <p>Собери дом из&nbsp;{GAME_CONFIG.targetFloors}&nbsp;этажей и&nbsp;получи открытку.</p>
     </div>
     <div className="intro-action">
       <IdaButton onClick={() => { audioManager.userGesture('tap'); useGameStore.getState().start() }}>Начать строительство</IdaButton>

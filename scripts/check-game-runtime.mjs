@@ -17,26 +17,87 @@ try {
     const style = getComputedStyle(element)
     return [style.color, style.textShadow, style.webkitTextStrokeWidth]
   })
-  assert.deepEqual(textStyle, ['rgb(255, 255, 255)', 'none', '0px'])
+  const softPalette = await page.locator('main.game-shell').evaluate(element =>
+    element.dataset.scenePalette === 'pastel' && document.documentElement.dataset.sceneLighting !== 'relit')
+  assert.deepEqual(textStyle, [softPalette ? 'rgb(23, 47, 87)' : 'rgb(255, 255, 255)', 'none', '0px'])
+  const backdrop = page.locator('.winter-backdrop')
+  const introGradient = await backdrop.evaluate(element => getComputedStyle(element).backgroundImage)
   await page.evaluate(async () => {
     window.game = (await import('/src/game/store.ts')).useGameStore
+    const { GAME_CONFIG } = await import('/src/game/gameConfig.ts')
+    const { floorInterior, floorInteriors } = await import('/src/scene/tower/towerBuffers.ts')
     const source = await (await fetch('/src/scene/GameCanvas.tsx')).text()
     const url = source.match(/from "([^"]*@react-three_fiber[^"]*)"/)[1]
     window.three = (await import(url))._roots.get(document.querySelector('canvas')).store
     window.frames = []; window.motionErrors = []; window.renderErrors = []; window.renderedFrames = 0; window.transitions = []; window.longTasks = []
     window.landings = {}
+    window.interiorCoverage = { hanging: [], placed: [], collapse: false }
     const state = window.three.getState(), render = state.gl.render.bind(state.gl)
     const meshIds = state.scene.getObjectByName('StaticTower').children.map(mesh => mesh.uuid)
+    const usesInteriors = document.documentElement.dataset.sceneLighting === 'relit'
+    const foundation = { x: 0, y: GAME_CONFIG.baseHeight / 2 }
+    let lastInteriorState = ''
+    const checkInteriors = (tower, floors, firstFloor, active) => {
+      for (const interior of floorInteriors) {
+        const instances = tower.children.filter(mesh => mesh.name === 'Static_' + interior)
+        const poses = floors.filter((_, index) => floorInterior(firstFloor + index) === interior)
+        if (active && floorInterior(firstFloor + floors.length) === interior) poses.push(active.position)
+        if (instances.length === 0) window.renderErrors.push(`Missing plan: ${interior}`)
+        for (const mesh of instances) {
+          if (mesh.count !== poses.length) window.renderErrors.push(`Wrong instance count for ${interior}`)
+          for (const [index, pose] of poses.entries()) {
+            const offset = index * 16
+            const matrix = mesh.instanceMatrix.array
+            if (Math.abs(matrix[offset + 12] - pose.x) > .0001 || Math.abs(matrix[offset + 13] - pose.y) > .0001) {
+              window.renderErrors.push(`Wrong floor position for ${interior}`)
+            }
+          }
+        }
+      }
+    }
     state.gl.render = (scene, camera) => {
       const game = window.game.getState(), tower = state.scene.getObjectByName('StaticTower'), active = state.scene.getObjectByName('ActiveFloor')
+      if (scene === state.scene && usesInteriors && game.state === 'playing') {
+        const key = `${game.attemptId}/${game.phase}`
+        if (key !== lastInteriorState) {
+          if (game.collapse) {
+            const fallingTower = scene.getObjectByName('collapsing-tower')?.getObjectByName('StaticTower')
+            if (fallingTower) {
+              const { fromFloor } = game.collapse
+              checkInteriors(tower, [foundation, ...game.floors.slice(0, fromFloor)], 0)
+              checkInteriors(fallingTower, game.floors.slice(fromFloor), fromFloor + 1)
+              window.interiorCoverage.collapse = true
+              lastInteriorState = key
+            }
+          } else {
+            const hanging = game.phase === 'swinging' && active.visible ? active : undefined
+            if (hanging || game.phase === 'success' || game.phase === 'perfect') {
+              checkInteriors(tower, [foundation, ...game.floors], 0, hanging)
+              const layouts = hanging ? window.interiorCoverage.hanging : window.interiorCoverage.placed
+              const layout = floorInterior(game.currentFloor + Number(Boolean(hanging)))
+              if (!layouts.includes(layout)) layouts.push(layout)
+              lastInteriorState = key
+            }
+          }
+        }
+      }
       if (scene === state.scene && !game.collapse && ['falling', 'success', 'perfect'].includes(game.phase) && game.state !== 'greeting') {
         window.renderedFrames++
+        const movingGlow = scene.getObjectByName('Moving floor glows')
+        const placedGlow = scene.getObjectByName('Placed floor and site glows')
+        if (movingGlow && (movingGlow.visible !== active.visible || movingGlow.material.opacity !== placedGlow?.material.opacity)) {
+          window.renderErrors.push('Floor glow changed visibility or brightness at contact')
+        }
         const moving = ['falling', 'fail'].includes(game.phase), expected = game.currentFloor + 1 + Number(moving)
         const wreaths = Array.from({ length: expected }, (_, number) => number).filter(number => number <= 1 || number % 4 === 0).length
         tower.children.forEach((mesh, index) => {
           if (mesh.uuid !== meshIds[index]) window.renderErrors.push('Mesh replaced at contact')
-          if (mesh.count !== (mesh.name === 'Static_Wreath' ? wreaths : expected)) window.renderErrors.push(`Missing or duplicate instance: ${mesh.name} ${mesh.count}/${expected} ${game.phase}`)
-          if (moving && active.visible && mesh.name !== 'Static_Wreath') {
+          const interior = mesh.name.startsWith('Static_Interior')
+          const interiorCount = interior ? Array.from({ length: expected }, (_, number) => 'Static_' + floorInterior(number))
+            .filter(name => name === mesh.name).length : 0
+          const expectedCount = interior ? interiorCount : mesh.name === 'Static_Wreath' ? wreaths : expected
+          if (mesh.count !== expectedCount) window.renderErrors.push(`Missing or duplicate instance: ${mesh.name} ${mesh.count}/${expectedCount} ${game.phase}`)
+          if (moving && active.visible && mesh.name !== 'Static_Wreath' && (!interior || mesh.name === 'Static_' + floorInterior(game.currentFloor + 1))) {
             const offset = (mesh.count - 1) * 16
             if (Math.abs(mesh.instanceMatrix.array[offset + 13] - active.position.y) > .0001) window.renderErrors.push('Moving floor is not rendered at its carrier pose')
           }
@@ -47,7 +108,7 @@ try {
           const matrix = tower.children[0].instanceMatrix.array
           window.landings[game.attemptId] = {
             run: game.sessionId, floor: game.currentFloor, phase: game.phase,
-            counts: tower.children.filter(mesh => mesh.name !== 'Static_Wreath').map(mesh => mesh.count),
+            counts: tower.children.filter(mesh => mesh.name !== 'Static_Wreath' && !mesh.name.startsWith('Static_Interior')).map(mesh => mesh.count),
             positions: Array.from({ length: expected }, (_, i) => matrix[i * 16 + 13]),
             scale: transition.scale.x, visible: transition.visible,
           }
@@ -67,8 +128,8 @@ try {
       window.frames.push({ duration: now - previous, phase: game.phase, at: now }); previous = now
       const active = scene.getObjectByName('ActiveFloor')
       if (game.phase === 'falling' && active?.visible) {
-        const landingY = 1.35 + (game.currentFloor + .5) * 1.35
-        if (active.position.y < landingY - .1 || active.position.y > landingY + 4.1) {
+        const landingY = GAME_CONFIG.baseHeight + (game.currentFloor + .5) * GAME_CONFIG.floorHeight
+        if (active.position.y < landingY - .1 || active.position.y > landingY + GAME_CONFIG.dropHeight + .2) {
           window.motionErrors.push({ floor: game.currentFloor, y: active.position.y, landingY })
         }
       }
@@ -77,8 +138,9 @@ try {
     requestAnimationFrame(sample)
   })
   const targetFloors = await page.evaluate(() => window.game.getState().targetFloors)
-  assert((await page.locator('.intro-copy p').textContent()).includes(`из ${targetFloors} этажей`))
+  assert((await page.locator('.intro-copy p').textContent()).includes(`из\u00a0${targetFloors}\u00a0этажей и\u00a0получи`))
   await page.getByRole('button', { name: 'Начать строительство' }).click()
+  assert.equal(await backdrop.evaluate(element => getComputedStyle(element).backgroundImage), introGradient)
   const sceneFocus = await page.locator('.scene-area').evaluate(element => {
     element.focus(); const style = getComputedStyle(element); return [style.outlineStyle, style.boxShadow]
   })
@@ -115,6 +177,8 @@ try {
     await page.getByRole('button', { name: 'Построить ещё раз' }).waitFor({ timeout: 30000 })
     await page.waitForFunction(() => document.activeElement?.classList.contains('holo-card'))
     assert.equal(await page.locator('.postcard-controls :is(button, a) svg').count(), 0)
+    const sizes = await page.locator('.postcard-controls > :is(button, a)').evaluateAll(controls => controls.map(control => getComputedStyle(control).fontSize))
+    assert.deepEqual(sizes, ['16px', '16px'])
     if (run === 0) {
       const save = page.getByRole('link', { name: 'Сохранить открытку' })
       const [download] = await Promise.all([page.waitForEvent('download'), save.click()])
@@ -147,7 +211,9 @@ try {
     assert(!cardFocus.shadow.includes('36, 91, 243'))
     // Reproduce replay after the entire scene has shrunk and become hidden.
     await page.waitForFunction(() => !window.three.getState().scene.getObjectByName('Finished house to postcard').visible)
+    await page.waitForFunction(() => window.three.getState().frameloop === 'demand')
     await page.getByRole('button', { name: 'Построить ещё раз' }).click()
+    await page.waitForFunction(() => window.three.getState().frameloop === 'always')
     console.log(`Completed physical run ${run + 1}: ${targetFloors} floors and delayed replay`)
   }
   assert.equal((await renderedLanding(await drop(0, 'perfect'))).floor, 1)
@@ -156,7 +222,13 @@ try {
   for (let floor = 0; floor < 5; floor++) await drop(1.116, floor === 4 ? 'collapse' : 'success')
   await page.waitForFunction(() => window.game.getState().currentFloor === 0 && window.game.getState().phase === 'swinging', null, { timeout: 15000 })
   assert.equal((await renderedLanding(await drop(0, 'perfect'))).floor, 1)
-  const diagnostics = await page.evaluate(() => ({ motionErrors: window.motionErrors, renderErrors: window.renderErrors, renderedFrames: window.renderedFrames, frames: window.frames, transitions: window.transitions, longTasks: window.longTasks, error: window.game.getState().error }))
+  const diagnostics = await page.evaluate(() => ({ motionErrors: window.motionErrors, renderErrors: window.renderErrors, renderedFrames: window.renderedFrames, frames: window.frames, transitions: window.transitions, longTasks: window.longTasks, interiors: window.interiorCoverage, error: window.game.getState().error }))
+  if (await page.evaluate(() => document.documentElement.dataset.sceneLighting === 'relit')) {
+    const layouts = ['InteriorLounge', 'InteriorMeeting', 'InteriorOffice'].sort()
+    assert.deepEqual([...diagnostics.interiors.hanging].sort(), layouts)
+    assert.deepEqual([...diagnostics.interiors.placed].sort(), layouts)
+    assert.equal(diagnostics.interiors.collapse, true)
+  }
   assert.deepEqual(diagnostics.motionErrors, [])
   assert.deepEqual(diagnostics.renderErrors, [])
   assert.equal(diagnostics.error, null)
@@ -170,7 +242,10 @@ try {
   const reloadErrors = []
   stalled.on('pageerror', error => reloadErrors.push(error.message))
   let requests = 0
-  await stalled.route('**/winter/**/winter-site.glb', route => { if (++requests > 1) return route.continue() })
+  await stalled.route(/\/winter-site(?:-[\w-]+)?\.glb(?:\?.*)?$/, route => {
+    // Vite imports the URL as a JS module before Three fetches the actual model.
+    if (route.request().resourceType() !== 'fetch' || ++requests > 1) return route.continue()
+  })
   await stalled.goto(url)
   await stalled.getByText('Загрузка заняла слишком много времени.', { exact: false }).waitFor({ timeout: 40_000 })
   await stalled.getByRole('button', { name: 'Открыть заново' }).click()

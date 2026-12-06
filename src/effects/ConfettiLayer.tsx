@@ -26,12 +26,16 @@ export function ConfettiLayer() {
     void preloadConfetti().then(confetti => {
       const game = useGameStore.getState()
       if (cancelled || !canvas.current || game.sessionId !== sessionId || !isFinalState(game.state) || game.paused) return
-      const render = runner.current ?? confetti.create(canvas.current, { resize: true, useWorker: true, disableForReducedMotion: true })
+      const { clientWidth, clientHeight } = canvas.current
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.current.width = Math.round(clientWidth * dpr)
+      canvas.current.height = Math.round(clientHeight * dpr)
+      const render = confetti.create(canvas.current, { useWorker: true, disableForReducedMotion: true })
       runner.current = render
       played.current = sessionId
-      const particleCount = mode === 'low' ? 24 : mode === 'medium' ? 50 : 90
-      const options = { particleCount, spread: 76, startVelocity: 30, gravity: .7, ticks: 190,
-        scalar: .8, colors: [brand.colors.blue, brand.colors.white, brand.colors.gray], disableForReducedMotion: true }
+      const particleCount = mode === 'low' ? 20 : mode === 'medium' ? 32 : 46
+      const options = { particleCount, spread: 62, startVelocity: 27 * dpr, gravity: .78 * dpr, ticks: 112,
+        scalar: dpr, colors: [brand.colors.blue, brand.colors.white, '#b7e5ff'], disableForReducedMotion: true }
       void render({ ...options, angle: 58, origin: { x: .12, y: .57 } })
       void render({ ...options, angle: 122, origin: { x: .88, y: .57 } })
       canvas.current.dataset.burst = 'played'

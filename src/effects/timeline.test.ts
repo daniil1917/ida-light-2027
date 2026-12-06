@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { CELEBRATION as C } from './celebrationConfig'
 import { CelebrationClock, celebrationPhase, windowHasTurnedOn } from './timeline'
 describe('celebration timeline', () => {
   it('reveals architecture before the card and lights windows from the bottom', () => {
-    expect(celebrationPhase(1.2, false)).toBe('roof')
-    expect(windowHasTurnedOn(1.5, 1, false)).toBe(true)
-    expect(windowHasTurnedOn(1.5, 20, false)).toBe(false)
-    expect(windowHasTurnedOn(2.1, 20, false)).toBe(true)
-    expect(celebrationPhase(2.8, false)).toBe('confetti')
-    expect(celebrationPhase(3.3, false)).toBe('confetti')
-    expect(celebrationPhase(4.9, false)).toBe('ready')
+    expect(celebrationPhase(C.roof, false)).toBe('roof')
+    expect(windowHasTurnedOn(C.windows, 1, false)).toBe(true)
+    expect(windowHasTurnedOn(C.windows, 12, false)).toBe(false)
+    expect(windowHasTurnedOn(C.year, 12, false)).toBe(true)
+    expect(celebrationPhase(C.year, false)).toBe('year')
+    expect(celebrationPhase(C.confetti, false)).toBe('confetti')
+    expect(celebrationPhase(C.ready, false)).toBe('ready')
   })
   it('pauses elapsed animation time and limits jumps after long stalls', () => {
     const clock = new CelebrationClock(); clock.begin(1, false)
@@ -17,9 +18,9 @@ describe('celebration timeline', () => {
     clock.advance(20, false)
     expect(clock.elapsed).toBeCloseTo(1.02)
   })
-  it('reaches the postcard in five seconds even when rendering two frames per second', () => {
+  it('reaches the postcard in three seconds even when rendering two frames per second', () => {
     const clock = new CelebrationClock(); clock.begin(1, false)
-    for (let frame = 0; frame < 10; frame++) clock.advance(.5, false)
+    for (let frame = 0; frame < 6; frame++) clock.advance(.5, false)
     expect(celebrationPhase(clock.elapsed, false)).toBe('ready')
   })
   it('preserves a session on re-render, resets on replay, and clears at exit', () => {

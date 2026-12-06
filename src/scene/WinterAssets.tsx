@@ -4,6 +4,7 @@ import { useThree } from '@react-three/fiber'
 import { DoubleSide, Matrix4, Mesh, MeshPhysicalMaterial, type BufferGeometry, type Material, type MeshStandardMaterial } from 'three'
 import { bakeGeometry } from '../assets/bakeGeometry'
 import { applyReferenceToneMapping } from './referenceToneMapping'
+import { applyPastelBakedColor } from './pastelBakedColor'
 import { publicAsset } from '../app/publicAsset'
 import { WINTER_PROFILE } from '../app/performanceConfig'
 
@@ -12,15 +13,59 @@ type WinterModels = Record<string, WinterPart[]>
 const Context = createContext<WinterModels | null>(null)
 const urls = ['floor', 'snow-cap', 'wreath', 'site', 'crane'].map(name => publicAsset(`winter/${WINTER_PROFILE}/winter-${name}.glb`))
 
-export function WinterAssets({ children }: { children: ReactNode }) {
-  const models = useGLTF(urls, false, true)
+function finishCraneSteel(material: MeshStandardMaterial) {
+  material.color.set('#536bed')
+  material.roughness = .34
+  material.metalness = .28
+  material.emissive.set('#9cb0ff')
+  material.emissiveIntensity = .075
+
+  applyReferenceToneMapping(material)
+  const toneMap = material.onBeforeCompile
+  material.onBeforeCompile = (shader, renderer) => {
+    toneMap(shader, renderer)
+    // The paint is deeper blue on the front and catches a warm reflection along the top.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      float coolSide = smoothstep(.45, .96, dot(normal, viewMatrix[2].xyz));
+      diffuseColor.rgb *= mix(vec3(1.), vec3(.65, .80, 1.24), coolSide);
+    `).replace('#include <emissivemap_fragment>', `
+      #include <emissivemap_fragment>
+      float reflectedSky = smoothstep(.46, .97, dot(normal, viewMatrix[1].xyz));
+      totalEmissiveRadiance += vec3(.67, .31, .52) * reflectedSky;
+    `)
+  }
+  material.customProgramCacheKey = () => 'ida-relit-crane-steel'
+}
+
+function clarifySideGlass(material: Material) {
+  const toneMap = material.onBeforeCompile
+  material.onBeforeCompile = (shader, renderer) => {
+    toneMap(shader, renderer)
+    shader.vertexShader = 'varying float sidePane;\n' + shader.vertexShader.replace('#include <beginnormal_vertex>', `
+      #include <beginnormal_vertex>
+      sidePane = smoothstep(.75, .97, abs(objectNormal.x));
+    `)
+    // Use the floor's own normal so the tint follows the glass during a collapse.
+    shader.fragmentShader = 'varying float sidePane;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      diffuseColor.a *= mix(1., .30, sidePane);
+    `)
+  }
+  material.customProgramCacheKey = () => 'ida-relit-side-glass'
+}
+
+export function WinterAssets({ children, pastel, relitAssets }: { children: ReactNode; pastel: boolean; relitAssets?: string[] }) {
+  const models = useGLTF(relitAssets ?? urls, false, true)
+  const relit = Boolean(relitAssets)
   const renderer = useThree(s => s.gl)
   const parts = useMemo(() => {
     const materialCache = new Map<Material, Material>()
     const configure = (source: Material) => {
       const cached = materialCache.get(source)
       if (cached) return cached
-      const material = source.name.includes('Windows •')
+      const glazing = source.name.includes('Windows •')
+      const material = glazing
         ? new MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: .075, roughness: .12,
           metalness: 0, depthWrite: false, transmission: 0, envMapIntensity: .15, side: DoubleSide })
         : source.clone()
@@ -29,8 +74,28 @@ export function WinterAssets({ children }: { children: ReactNode }) {
       if (source.name.startsWith('WinterBaked_')) {
         material.toneMapped = false
         if (standard.map) standard.map.anisotropy = renderer.capabilities.getMaxAnisotropy()
+        if (pastel && !relit) applyPastelBakedColor(material)
       }
-      applyReferenceToneMapping(material)
+      const crane = source.name.startsWith('WinterRuntime • Crane •')
+      if (relit && crane) {
+        if (source.name.includes('satin periwinkle steel')) {
+          finishCraneSteel(standard)
+        } else if (source.name.includes('structural blue')) {
+          standard.color.set('#2879ff')
+          standard.emissive.set('#122bff')
+          standard.emissiveIntensity = .055
+        }
+      } else if (pastel && crane && !source.name.includes('running light')) {
+        standard.color.r *= 1.12
+        standard.color.g *= 1.32
+        standard.color.b *= 1.62
+      }
+      if (relit && source.name.includes('Lantern • warm source')) {
+        standard.emissive.set('#ffa30c')
+        standard.emissiveIntensity *= .25
+      }
+      if (!pastel || (relit && !crane)) applyReferenceToneMapping(material)
+      if (relit && glazing) clarifySideGlass(material)
       materialCache.set(source, material)
       return material
     }
@@ -49,7 +114,7 @@ export function WinterAssets({ children }: { children: ReactNode }) {
       }
     }
     return result
-  }, [models, renderer])
+  }, [models, renderer, pastel, relit])
   useEffect(() => () => {
     const materials = new Set<Material>()
     Object.values(parts).flat().forEach(part => {
