@@ -1,3 +1,3 @@
 import { mountWinterGame } from './app/mountWinterGame'
 
-mountWinterGame()
+mountWinterGame('reading-room')

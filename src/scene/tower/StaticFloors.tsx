@@ -1,23 +1,37 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Group, InstancedBufferAttribute, InstancedMesh, type Material } from 'three'
+import { Group, InstancedBufferAttribute, InstancedMesh, type Material, type Matrix4 } from 'three'
 import type { PlacedFloor } from '../../game/types'
 import { GAME_CONFIG as G } from '../../game/gameConfig'
 import { useWinterAssets, type WinterPart } from '../WinterAssets'
 import { floorInterior, floorInteriors, towerBuffers } from './towerBuffers'
 
-function PartInstances({ part, buffers, name, activeFloor }: {
+function writeMatrix(mesh: InstancedMesh, index: number, matrix: Matrix4) {
+  const { array } = mesh.instanceMatrix
+  const offset = index * 16
+  if (matrix.elements.every((value, i) => Math.fround(value) === array[offset + i])) return false
+  mesh.setMatrixAt(index, matrix)
+  mesh.instanceMatrix.addUpdateRange(offset, 16)
+  return true
+}
+
+function PartInstances({ part, buffers, name, activeFloor, activeLayout = 0 }: {
   part: WinterPart; buffers: ReturnType<typeof towerBuffers>; name: string; activeFloor?: RefObject<Group | null>
+  activeLayout?: number
 }) {
   const snow = name === 'SnowCap'
+  const diffuseGlazing = !Array.isArray(part.material) && part.material.userData.diffuseGlazing === true
   const ref = useRef<InstancedMesh>(null)
   const geometry = useMemo(() => {
-    if (!snow) return part.geometry
+    if (!snow && !diffuseGlazing) return part.geometry
     const clone = part.geometry.clone()
-    // Snow is compressed only beneath the actual footprint of the next module.
-    clone.setAttribute('snowCover', new InstancedBufferAttribute(new Float32Array((G.targetFloors + 1) * 2), 2))
+    if (snow) {
+      // Snow is compressed only beneath the actual footprint of the next module.
+      clone.setAttribute('snowCover', new InstancedBufferAttribute(new Float32Array((G.targetFloors + 1) * 2), 2))
+    }
+    if (diffuseGlazing) clone.setAttribute('glazingLayout', new InstancedBufferAttribute(new Float32Array(G.targetFloors + 1), 1))
     return clone
-  }, [part, snow])
+  }, [part, snow, diffuseGlazing])
   const material = useMemo(() => {
     if (!snow) return part.material
     const source = part.material as Material
@@ -33,25 +47,30 @@ function PartInstances({ part, buffers, name, activeFloor }: {
     clone.customProgramCacheKey = () => `winter-compressed-snow-v1:${source.customProgramCacheKey()}`
     return clone
   }, [part, snow])
-  useEffect(() => () => { if (snow) { geometry.dispose(); (material as Material).dispose() } }, [geometry, material, snow])
+  useEffect(() => () => { if (geometry !== part.geometry) geometry.dispose() }, [geometry, part.geometry])
+  useEffect(() => () => { if (snow) (material as Material).dispose() }, [material, snow])
   useLayoutEffect(() => {
     const mesh = ref.current!
     const cover = geometry.getAttribute('snowCover') as InstancedBufferAttribute | undefined
+    const frosting = geometry.getAttribute('glazingLayout') as InstancedBufferAttribute | undefined
+    let matrixChanged = false
     buffers.forEach((buffer, index) => {
-      mesh.setMatrixAt(index, buffer.matrix)
+      if (writeMatrix(mesh, index, buffer.matrix)) matrixChanged = true
       cover?.setXY(index, ...buffer.snowCover)
+      frosting?.setX(index, floorInteriors.indexOf(buffer.interior))
     })
-    if (buffers.length) {
-      mesh.instanceMatrix.addUpdateRange(0, buffers.length * 16)
-      mesh.instanceMatrix.needsUpdate = true
-    }
+    if (matrixChanged) mesh.instanceMatrix.needsUpdate = true
     if (cover) {
       const slots = Math.min(buffers.length + 1, G.targetFloors + 1)
       if (buffers.length < slots) cover.setXY(buffers.length, 0, 0)
       cover.addUpdateRange(0, slots * 2)
       cover.needsUpdate = true
     }
-  }, [buffers, geometry])
+    if (frosting) {
+      if (activeFloor && buffers.length < frosting.count) frosting.setX(buffers.length, activeLayout)
+      frosting.needsUpdate = true
+    }
+  }, [buffers, geometry, activeFloor, activeLayout])
   useFrame(() => {
     const mesh = ref.current, active = activeFloor?.current
     if (!mesh) return
@@ -59,10 +78,8 @@ function PartInstances({ part, buffers, name, activeFloor }: {
     if (!active?.visible) return
     // This slot becomes a placed floor in the same mesh/material at contact.
     // No second model, removal frame or non-instanced shader swap is involved.
-    mesh.setMatrixAt(buffers.length, active.matrix)
+    if (writeMatrix(mesh, buffers.length, active.matrix)) mesh.instanceMatrix.needsUpdate = true
     mesh.count++
-    mesh.instanceMatrix.addUpdateRange(buffers.length * 16, 16)
-    mesh.instanceMatrix.needsUpdate = true
   }, -7)
   return <instancedMesh ref={ref} name={`Static_${snow ? 'Snow' : name === 'FloorBody' ? 'Body' : name}`}
     args={[geometry, material, G.targetFloors + 1]} count={buffers.length} frustumCulled={false} dispose={null} />
@@ -73,13 +90,15 @@ export function StaticFloors({ floors, firstFloor = 1, activeFloor }: { floors: 
   const wreaths = useMemo(() => buffers.filter(buffer => buffer.wreath), [buffers])
   const interiors = useMemo(() => floorInteriors.map(name => buffers.filter(buffer => buffer.interior === name)), [buffers])
   const number = firstFloor + floors.length
+  const activeInterior = floorInterior(number)
   const activeWreath = number <= 1 || number % 4 === 0
   return <group name="StaticTower">
     {['FloorBody', 'SnowCap', 'Wreath'].flatMap(name => models[name].map((part, i) =>
       <PartInstances key={`${name}_${i}`} name={name} part={part} buffers={name === 'Wreath' ? wreaths : buffers}
+        activeLayout={floorInteriors.indexOf(activeInterior)}
         activeFloor={name !== 'Wreath' || activeWreath ? activeFloor : undefined} />))}
     {floorInteriors.flatMap((name, index) => models[name]?.map((part, i) =>
       <PartInstances key={`${name}_${i}`} name={name} part={part} buffers={interiors[index]}
-        activeFloor={floorInterior(number) === name ? activeFloor : undefined} />) ?? [])}
+        activeFloor={activeInterior === name ? activeFloor : undefined} />) ?? [])}
   </group>
 }

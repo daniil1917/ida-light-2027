@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { CuboidCollider, RigidBody, interactionGroups, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import type { ImpulseJoint } from '@dimforge/rapier3d-compat'
 import { GAME_CONFIG as G } from '../game/gameConfig'
@@ -7,9 +7,10 @@ import type { TowerCollapse } from '../game/stability'
 import { useFrame } from '@react-three/fiber'
 import { useSceneStats } from '../scene/debugStats'
 import { attachCollapseHinge, releaseCollapseHinge, settleCollapse, COLLAPSE_PHYSICS as C } from './collapseMotion'
+import type { Group } from 'three'
 
-export function CollapsingTower({ collapse, floors, children }: {
-  collapse: TowerCollapse; floors: PlacedFloor[]; children: ReactNode
+export function CollapsingTower({ collapse, floors, visualRoot, children }: {
+  collapse: TowerCollapse; floors: PlacedFloor[]; visualRoot: RefObject<Group | null>; children: ReactNode
 }) {
   const body = useRef<RapierRigidBody>(null)
   const anchor = useRef<RapierRigidBody>(null)
@@ -48,7 +49,7 @@ export function CollapsingTower({ collapse, floors, children }: {
         collisionGroups={interactionGroups(1, [2])}
         position={[floor.x - collapse.pivotX, floor.y - collapse.pivotY, 0]}
         args={[G.floorWidth / 2, G.floorHeight / 2, G.floorDepth / 2]} />)}
-      <group position={[-collapse.pivotX, -collapse.pivotY, 0]}>{children}</group>
+      <group ref={visualRoot} position={[-collapse.pivotX, -collapse.pivotY, 0]}>{children}</group>
     </RigidBody>
     <RigidBody ref={ground} type="fixed" colliders={false} position={[0, -.1, 0]} name="collapse-ground">
       <CuboidCollider args={[40, .1, 20]} collisionGroups={interactionGroups(2, [1])} friction={.8} restitution={0} />

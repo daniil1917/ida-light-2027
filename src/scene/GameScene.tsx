@@ -106,8 +106,8 @@ export function GameScene({ pastel, relitAssets }: { pastel: boolean; relitAsset
     <AdaptiveQuality /><CelebrationController /><GameCamera /><Lighting pastel={pastel} relit={Boolean(relitAssets)} />
     <PostcardTransition><WinterAssets pastel={pastel} relitAssets={relitAssets}><Crane /><City />
     <WinterShadows pastel={pastel} relit={Boolean(relitAssets)} />
-    <FloorInstances moving={(fallingTower, activeFloor) => <>
-      <WinterGlows pastel={pastel} relit={Boolean(relitAssets)} activeFloor={activeFloor} />
+    <FloorInstances moving={(fallingTower, activeFloor, collapseRoot) => <>
+      <WinterGlows pastel={pastel} relit={Boolean(relitAssets)} activeFloor={activeFloor} collapseRoot={collapseRoot} />
       <Physics gravity={[0, import.meta.env.DEV ? gravity : GAME_CONFIG.gravity, 0]} timeStep={1 / 60} updatePriority={-10}
       paused={paused || !['falling', 'fail', 'collapse'].includes(phase)} debug={import.meta.env.DEV && debug}>
         <TowerSupport /><ActiveFloor object={activeFloor} />{fallingTower}<SceneReady />

@@ -5,9 +5,12 @@ import layout from '../assets/winter-layout.json'
 import { useGameStore } from '../game/store'
 import { GAME_CONFIG as G } from '../game/gameConfig'
 import type { PlacedFloor } from '../game/types'
+import { useWinterAssets } from './WinterAssets'
 type Glow = (typeof layout.glow.floor)[number] & { ground?: boolean }
 const groundRotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2)
 const relitGlowOpacity = .43
+const warmRoomBulbs = layout.glow.floor.filter(point => point.radius <= .1)
+  .map(point => ({ ...point, radius: .12, color: '#ffc080' }))
 const groundSpills: Glow[] = layout.glow.site.filter(point => point.radius > .2).map(point => {
   const [x, , z] = point.position
   const offset = .48 / Math.hypot(x, z)
@@ -32,14 +35,21 @@ function writeGlows(mesh: InstancedMesh, points: Glow[], rotation: Quaternion, r
   }
 }
 
-export function WinterGlows({ pastel, relit, activeFloor }: { pastel: boolean; relit: boolean; activeFloor: RefObject<Group | null> }) {
+export function WinterGlows({ pastel, relit, activeFloor, collapseRoot }: {
+  pastel: boolean; relit: boolean; activeFloor: RefObject<Group | null>; collapseRoot: RefObject<Group | null>
+}) {
+  const { FloorBody } = useWinterAssets()
+  const roomBulbs = FloorBody.some(part => !Array.isArray(part.material) && part.material.userData.glazingRows === 4)
+    ? warmRoomBulbs : layout.glow.floor
   const camera = useThree(s => s.camera)
   const floors = useGameStore(s => s.floors)
   const collapse = useGameStore(s => s.collapse)
   const ref = useRef<InstancedMesh>(null)
   const moving = useRef<InstancedMesh>(null)
+  const falling = useRef<InstancedMesh>(null)
   const uploaded = useRef<{ mesh: InstancedMesh; floors: PlacedFloor[]; rotation: Quaternion; relit: boolean } | null>(null)
-  const capacity = layout.glow.site.length + layout.glow.floor.length * (G.targetFloors + 1) + (relit ? groundSpills.length : 0)
+  const capacity = layout.glow.site.length + roomBulbs.length * (G.targetFloors + 1) + (relit ? groundSpills.length : 0)
+  const opacity = relit ? relitGlowOpacity : pastel ? .3 : .2
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64
     const context = canvas.getContext('2d')!, gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32)
@@ -60,37 +70,62 @@ export function WinterGlows({ pastel, relit, activeFloor }: { pastel: boolean; r
       while (unchanged < standing.length && previous.floors[unchanged] === standing[unchanged]) unchanged++
     } else {
       writeGlows(mesh, site, rotation, relit)
-      writeGlows(mesh, layout.glow.floor, rotation, relit, site.length, 0, G.baseHeight / 2)
+      writeGlows(mesh, roomBulbs, rotation, relit, site.length, 0, G.baseHeight / 2)
     }
     // Keep the site and earlier floors resident on the GPU. Truncating the tower only changes its instance count.
-    const stride = layout.glow.floor.length
+    const stride = roomBulbs.length
     for (let i = unchanged; i < standing.length; i++) {
       const { x, y } = standing[i]
-      writeGlows(mesh, layout.glow.floor, rotation, relit, site.length + (i + 1) * stride, x, y)
+      writeGlows(mesh, roomBulbs, rotation, relit, site.length + (i + 1) * stride, x, y)
     }
     mesh.count = site.length + (standing.length + 1) * stride
     uploaded.current = { mesh, floors: standing, rotation: rotation.clone(), relit }
-  }, [camera, floors, collapse, relit])
+  }, [camera, floors, collapse, relit, roomBulbs])
   useLayoutEffect(() => {
-    if (moving.current) writeGlows(moving.current, layout.glow.floor, camera.quaternion, relit)
-  }, [camera, relit])
+    if (moving.current) writeGlows(moving.current, roomBulbs, camera.quaternion, relit)
+  }, [camera, relit, roomBulbs])
+  useLayoutEffect(() => {
+    const mesh = falling.current
+    if (!mesh) return
+    mesh.count = 0
+    if (!collapse) return
+    floors.slice(collapse.fromFloor).forEach(({ x, y }, i) => {
+      writeGlows(mesh, roomBulbs, camera.quaternion, relit, i * roomBulbs.length, x, y)
+    })
+  }, [camera, collapse, floors, relit, roomBulbs])
   useFrame(() => {
     const mesh = moving.current, floor = activeFloor.current
-    if (!mesh || !floor) return
-    // The tower uses the same carrier visibility to transfer the floor at contact.
-    mesh.visible = floor.visible
-    if (!mesh.visible) return
-    mesh.position.copy(floor.position)
-    mesh.quaternion.copy(floor.quaternion)
+    if (mesh && floor) {
+      // The tower uses the same carrier visibility to transfer the floor at contact.
+      mesh.visible = floor.visible
+      if (mesh.visible) {
+        mesh.position.copy(floor.position)
+        mesh.quaternion.copy(floor.quaternion)
+      }
+    }
+    const glows = falling.current, tower = collapseRoot.current
+    if (!glows) return
+    glows.visible = Boolean(tower && glows.count)
+    if (!tower || !glows.parent || !glows.visible) return
+    // Both groups are mounted in the same scene. Apply the interpolated physics
+    // pose to the whole falling light buffer, without uploading it each frame.
+    tower.updateWorldMatrix(true, false)
+    glows.matrix.copy(glows.parent.matrixWorld).invert().multiply(tower.matrixWorld)
+    glows.matrixWorldNeedsUpdate = true
   }, -6)
   return <>
     <instancedMesh ref={ref} name="Placed floor and site glows" args={[undefined, undefined, capacity]}
       frustumCulled={false}><planeGeometry args={[1, 1]} />
-      <meshBasicMaterial map={texture} transparent depthWrite={false} blending={AdditiveBlending} opacity={relit ? relitGlowOpacity : pastel ? .3 : .2} toneMapped={false} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} blending={AdditiveBlending} opacity={opacity} toneMapped={false} />
     </instancedMesh>
-    {relit && <instancedMesh ref={moving} name="Moving floor glows" args={[undefined, undefined, layout.glow.floor.length]}
+    {relit && <instancedMesh ref={moving} name="Moving floor glows" args={[undefined, undefined, roomBulbs.length]}
       frustumCulled={false} visible={false}><planeGeometry args={[1, 1]} />
       <meshBasicMaterial map={texture} transparent depthWrite={false} blending={AdditiveBlending} opacity={relitGlowOpacity} toneMapped={false} />
     </instancedMesh>}
+    <instancedMesh ref={falling} name="Collapsing floor glows" args={[undefined, undefined, roomBulbs.length * G.targetFloors]}
+      count={0} frustumCulled={false} matrixAutoUpdate={false} visible={false}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} blending={AdditiveBlending} opacity={opacity} toneMapped={false} />
+    </instancedMesh>
   </>
 }

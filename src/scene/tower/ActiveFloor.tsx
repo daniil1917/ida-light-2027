@@ -44,13 +44,12 @@ export function ActiveFloor({ object }: { object: RefObject<Group | null> }) {
     resolved.current = false; aliveFor.current = 0
   }, [attemptId, phase, releaseX, spawnY, falling, visible])
   useFrame(frame => {
-    if (phase !== 'swinging' || !carrier.current || !body.current) return
+    if (phase !== 'swinging' || !object.current) return
     const game = useGameStore.getState()
     if (game.phase !== 'swinging' || game.attemptId !== attemptId) return
     const x = swingPosition(frame.clock.oldTime)
-    carrier.current.position.set(x, spawnY, 0)
-    body.current.setTranslation({ x, y: spawnY, z: 0 }, false)
-    object.current?.position.set(x, spawnY, 0)
+    // Swinging is visual. The disabled body is positioned once at release.
+    object.current.position.set(x, spawnY, 0)
     recordSwingFrame(attemptId, x)
   }, -10)
   useFrame(() => {
