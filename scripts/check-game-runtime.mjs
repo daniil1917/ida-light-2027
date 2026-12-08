@@ -146,6 +146,8 @@ try {
   })
   assert.deepEqual(sceneFocus, ['none', 'none'])
   assert.equal(await page.getByText('Нажми, чтобы сбросить этаж', { exact: true }).count(), 0)
+  const balanceMeter = page.getByRole('meter', { name: 'Баланс дома' })
+  const fullBalanceWidth = await balanceMeter.evaluate(meter => meter.getBoundingClientRect().width)
   const snapshots = []
   async function drop(offset, expectedPhase) {
     await page.waitForFunction(() => window.game.getState().phase === 'swinging')
@@ -189,7 +191,8 @@ try {
         return [image.clientWidth / image.clientHeight, image.naturalWidth / image.naturalHeight]
       })
       assert(Math.abs(ratios[0] - ratios[1]) < .01)
-      assert.equal(await page.getByRole('link', { name: 'открой оригинал' }).getAttribute('href'), artwork)
+      assert.equal(await page.locator('.postcard-status').count(), 0)
+      assert.equal(page.url(), url)
       assert.equal(await page.getByText('Открытка сохранена', { exact: false }).count(), 0)
       const viewport = page.viewportSize()
       await page.setViewportSize({ width: 320, height: 256 })
@@ -219,7 +222,20 @@ try {
   assert.equal((await renderedLanding(await drop(0, 'perfect'))).floor, 1)
   for (let miss = 0; miss < 3; miss++) await drop(3, 'fail')
   await page.waitForFunction(() => window.game.getState().currentFloor === 0 && window.game.getState().mistakes === 0 && window.game.getState().phase === 'swinging')
-  for (let floor = 0; floor < 5; floor++) await drop(1.116, floor === 4 ? 'collapse' : 'success')
+  for (let floor = 0; floor < 5; floor++) {
+    await drop(1.116, floor === 4 ? 'collapse' : 'success')
+    if (floor === 3) {
+      await balanceMeter.locator('svg[data-visible="true"]').waitFor()
+      const loweredBalance = await balanceMeter.evaluate(meter => {
+        const bounds = meter.getBoundingClientRect()
+        const reading = [...meter.querySelector('.balance-reading').children].map(el => el.getBoundingClientRect())
+        return { width: bounds.width, readingFits: reading.every(rect => rect.left >= bounds.left && rect.right <= bounds.right
+          && Math.abs((rect.top + rect.bottom) - (bounds.top + bounds.bottom)) < 2) }
+      })
+      assert.equal(loweredBalance.readingFits, true)
+      assert(Math.abs(loweredBalance.width - fullBalanceWidth) < 1)
+    }
+  }
   await page.waitForFunction(() => window.game.getState().currentFloor === 0 && window.game.getState().phase === 'swinging', null, { timeout: 15000 })
   assert.equal((await renderedLanding(await drop(0, 'perfect'))).floor, 1)
   const diagnostics = await page.evaluate(() => ({ motionErrors: window.motionErrors, renderErrors: window.renderErrors, renderedFrames: window.renderedFrames, frames: window.frames, transitions: window.transitions, longTasks: window.longTasks, interiors: window.interiorCoverage, error: window.game.getState().error }))

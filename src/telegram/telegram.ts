@@ -10,6 +10,22 @@ export function connectTelegram(): Promise<TelegramConnection | null> {
   return connection
 }
 
+export async function requestTelegramDownload(artwork: string, fileName: string, signal: AbortSignal) {
+  const url = new URL(artwork, window.location.href)
+  if (url.protocol !== 'https:' || url.origin !== window.location.origin) return 'unavailable'
+  const { AccessDeniedError, downloadFile } = await import('@tma.js/sdk')
+  if (signal.aborted) return 'cancelled'
+  try {
+    const request = downloadFile.ifAvailable(url.href, fileName, { abortSignal: signal, timeout: 30_000 })
+    if (!request.ok) return 'unavailable'
+    await request.data
+    return 'started'
+  } catch (error) {
+    if (signal.aborted || error instanceof AccessDeniedError) return 'cancelled'
+    throw error
+  }
+}
+
 async function initialize(): Promise<TelegramConnection | null> {
   const sdk = await import('@tma.js/sdk')
   if (!sdk.isTMA()) return null

@@ -31,8 +31,8 @@ describe('campaign balance', () => {
     }
     expect(windowMs(1)).toBeGreaterThan(1000)
     expect(windowMs(1)).toBeLessThan(1100)
-    expect(windowMs(GAME_CONFIG.targetFloors)).toBeGreaterThan(550)
-    expect(windowMs(GAME_CONFIG.targetFloors)).toBeLessThan(610)
+    expect(windowMs(GAME_CONFIG.targetFloors)).toBeGreaterThan(490)
+    expect(windowMs(GAME_CONFIG.targetFloors)).toBeLessThan(530)
     for (let floor = 2; floor <= GAME_CONFIG.targetFloors; floor++) {
       expect(windowMs(floor)).toBeLessThanOrEqual(windowMs(floor - 1))
       expect(getDifficulty(floor).amplitude).toBeLessThanOrEqual(GAME_CONFIG.maxSwingAmplitude)
