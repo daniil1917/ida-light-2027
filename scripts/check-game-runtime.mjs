@@ -147,7 +147,21 @@ try {
   assert.deepEqual(sceneFocus, ['none', 'none'])
   assert.equal(await page.getByText('Нажми, чтобы сбросить этаж', { exact: true }).count(), 0)
   const balanceMeter = page.getByRole('meter', { name: 'Баланс дома' })
-  const fullBalanceWidth = await balanceMeter.evaluate(meter => meter.getBoundingClientRect().width)
+  async function checkBalanceBadge(hasArrow) {
+    assert.equal(await balanceMeter.locator('svg').count(), Number(hasArrow))
+    const layout = await balanceMeter.evaluate(meter => {
+      const bounds = meter.getBoundingClientRect()
+      const style = getComputedStyle(meter)
+      const content = [...meter.querySelector('.balance-reading').children].map(el => el.getBoundingClientRect())
+      return {
+        startGap: content[0].left - bounds.left - parseFloat(style.paddingLeft),
+        endGap: bounds.right - content.at(-1).right - parseFloat(style.paddingRight),
+        singleRow: content.every(rect => Math.abs((rect.top + rect.bottom) - (bounds.top + bounds.bottom)) < 2),
+      }
+    })
+    assert(layout.singleRow && Math.abs(layout.startGap) < 1 && Math.abs(layout.endGap) < 1, JSON.stringify(layout))
+  }
+  await checkBalanceBadge(false)
   const snapshots = []
   async function drop(offset, expectedPhase) {
     await page.waitForFunction(() => window.game.getState().phase === 'swinging')
@@ -225,15 +239,8 @@ try {
   for (let floor = 0; floor < 5; floor++) {
     await drop(1.116, floor === 4 ? 'collapse' : 'success')
     if (floor === 3) {
-      await balanceMeter.locator('svg[data-visible="true"]').waitFor()
-      const loweredBalance = await balanceMeter.evaluate(meter => {
-        const bounds = meter.getBoundingClientRect()
-        const reading = [...meter.querySelector('.balance-reading').children].map(el => el.getBoundingClientRect())
-        return { width: bounds.width, readingFits: reading.every(rect => rect.left >= bounds.left && rect.right <= bounds.right
-          && Math.abs((rect.top + rect.bottom) - (bounds.top + bounds.bottom)) < 2) }
-      })
-      assert.equal(loweredBalance.readingFits, true)
-      assert(Math.abs(loweredBalance.width - fullBalanceWidth) < 1)
+      await balanceMeter.locator('svg').waitFor()
+      await checkBalanceBadge(true)
     }
   }
   await page.waitForFunction(() => window.game.getState().currentFloor === 0 && window.game.getState().phase === 'swinging', null, { timeout: 15000 })

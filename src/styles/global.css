@@ -110,11 +110,7 @@ body { background: var(--ida-black); }
 .game-metrics .floor-number { font-size: 22px; line-height: 1; letter-spacing: -.5px; font-weight: 500; }
 .game-metrics .floor-total { font-size: 14px; font-weight: 400; color: var(--ida-black); }
 .balance-reading { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.balance-percent { display: grid; justify-items: center; font-weight: 500; }
-.balance-percent strong, .balance-percent::before { grid-area: 1 / 1; font-weight: inherit; }
-.balance-percent::before { content: '100%'; visibility: hidden; }
 .balance-reading svg { flex: none; }
-.balance-reading svg[data-visible='false'] { visibility: hidden; }
 
 .game-metrics { box-shadow: none; }
 .game-metrics .lives { --life-red: #ce233a; }

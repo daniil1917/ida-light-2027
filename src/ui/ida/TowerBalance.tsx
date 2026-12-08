@@ -18,9 +18,8 @@ export function TowerBalance() {
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={balance}
       aria-valuetext={`${balance}% · ${hint}. При 0% дом упадёт`} title="Чем ниже баланс, тем ближе падение. При 0% дом упадёт.">
       <span className="balance-reading">
-        <span>Баланс ·</span>
-        <span className="balance-percent"><strong>{balance}%</strong></span>
-        <BalanceArrow aria-hidden="true" data-visible={needsCorrection} size={12} />
+        <span>Баланс · {balance}%</span>
+        {needsCorrection && <BalanceArrow aria-hidden="true" size={12} />}
       </span>
     </Badge>
     <span className="sr-only" role="status" aria-live="polite">{hint}</span>
