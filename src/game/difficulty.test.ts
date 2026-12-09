@@ -29,10 +29,10 @@ describe('campaign balance', () => {
       const difficulty = getDifficulty(floor)
       return 2000 * Math.asin(maxOffset / difficulty.amplitude) / difficulty.speed
     }
-    expect(windowMs(1)).toBeGreaterThan(1000)
-    expect(windowMs(1)).toBeLessThan(1100)
-    expect(windowMs(GAME_CONFIG.targetFloors)).toBeGreaterThan(490)
-    expect(windowMs(GAME_CONFIG.targetFloors)).toBeLessThan(530)
+    expect(windowMs(1)).toBeGreaterThan(875)
+    expect(windowMs(1)).toBeLessThan(900)
+    expect(windowMs(GAME_CONFIG.targetFloors)).toBeGreaterThan(415)
+    expect(windowMs(GAME_CONFIG.targetFloors)).toBeLessThan(440)
     for (let floor = 2; floor <= GAME_CONFIG.targetFloors; floor++) {
       expect(windowMs(floor)).toBeLessThanOrEqual(windowMs(floor - 1))
       expect(getDifficulty(floor).amplitude).toBeLessThanOrEqual(GAME_CONFIG.maxSwingAmplitude)

@@ -97,19 +97,20 @@ describe('game session invariants', () => {
     expect(store.getState().releaseX).toBe(0.1)
     expect(store.getState().currentFloor).toBe(0)
   })
-  it('releases from the displayed position and ignores the last frame of an earlier attempt', () => {
+  it('releases from the displayed position and waits for the next floor to render', () => {
     recordSwingFrame(store.getState().attemptId, .125)
     releaseDisplayedFloor()
     expect(store.getState().releaseX).toBe(.125)
     store.getState().land(store.getState().attemptId, .125)
     store.getState().nextFloor(store.getState().attemptId)
 
-    const now = vi.spyOn(performance, 'now').mockReturnValue(store.getState().swingStartedAt)
-    try {
-      releaseDisplayedFloor()
-      expect(store.getState().releaseX).toBe(swingPosition())
-      expect(store.getState().releaseX).not.toBe(.125)
-    } finally { now.mockRestore() }
+    releaseDisplayedFloor()
+    expect(store.getState().phase).toBe('swinging')
+    expect(store.getState().mistakes).toBe(0)
+    recordSwingFrame(store.getState().attemptId, -.05)
+    releaseDisplayedFloor()
+    expect(store.getState().phase).toBe('falling')
+    expect(store.getState().releaseX).toBe(-.05)
   })
   it('retains the exact coordinate of a perfect hit and updates statistics', () => {
     dropAt(0.15)

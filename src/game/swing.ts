@@ -12,7 +12,8 @@ export function recordSwingFrame(attemptId: number, x: number) {
 
 export function releaseDisplayedFloor() {
   const game = useGameStore.getState()
-  game.release(displayedSwing.attemptId === game.attemptId ? displayedSwing.x : swingPosition())
+  if (displayedSwing.attemptId !== game.attemptId) return
+  game.release(displayedSwing.x)
 }
 
 export function swingPosition(now = performance.now()): number {
