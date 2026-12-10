@@ -212,6 +212,7 @@ try {
       await page.setViewportSize({ width: 320, height: 256 })
       const compactCard = await page.locator('.holo-scene').boundingBox()
       assert(compactCard && compactCard.height > 100)
+      assert.equal(await page.locator('.holo-hit-area').evaluate(el => getComputedStyle(el).touchAction), 'pan-y')
       const replay = page.getByRole('button', { name: 'Построить ещё раз' })
       await replay.scrollIntoViewIfNeeded()
       const replayBounds = await replay.boundingBox()

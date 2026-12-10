@@ -1,21 +1,19 @@
 import { fragmentSource, vertexSource } from './holographicShaders'
 
-type OrientationSource = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<PermissionState> }
-let grantedOrientation: OrientationSource | undefined
+type MotionSource = 'browser' | 'telegram'
 
 /** Original tilt/foil interaction, with lifecycle cleanup for React and pause support. */
 export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas: HTMLCanvasElement,
-  artwork: HTMLImageElement, reducedMotion: boolean, onMotionPermission?: (needed: boolean) => void) {
+  artwork: HTMLImageElement, reducedMotion: boolean) {
   const state = { x: .5, y: .5, light: 0 }, target = { ...state }
   const motionTarget = { ...state }
   const events = new AbortController()
   const on = { signal: events.signal }
   let frame = 0, paused = false, previousTime = 0, pointerInside = false
-  let motionAttached = false, permissionRequested = false
+  let motionSource: MotionSource | undefined
   let neutral: { beta: number; gamma: number; angle: number } | undefined
-  const orientation = typeof window !== 'undefined' && window.isSecureContext &&
-    window.matchMedia('(any-pointer: coarse)').matches && !reducedMotion
-    ? window.DeviceOrientationEvent as OrientationSource | undefined : undefined
+  const browserMotion = typeof window !== 'undefined' && window.isSecureContext &&
+    window.matchMedia('(any-pointer: coarse)').matches && !reducedMotion && !!window.DeviceOrientationEvent
   let draw: (() => void) | undefined
   let resizeGL: (() => void) | undefined
   let disposeGL: (() => void) | undefined
@@ -46,19 +44,20 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
     Object.assign(motionTarget, { x: .5, y: .5, light: 0 })
     if (!pointerInside) reset()
   }
-  function tilt(event: DeviceOrientationEvent) {
-    if (paused || document.hidden || event.beta === null || event.gamma === null ||
-      !Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return
+  function tilt(beta: number | null, gamma: number | null, source: MotionSource) {
+    if (reducedMotion || paused || document.hidden || beta === null || gamma === null ||
+      !Number.isFinite(beta) || !Number.isFinite(gamma) || (source === 'browser' && motionSource === 'telegram')) return
     const angle = window.screen.orientation?.angle ?? window.orientation ?? 0
-    if (!neutral || neutral.angle !== angle) {
+    if (!neutral || neutral.angle !== angle || source !== motionSource) {
       calibrate()
-      neutral = { beta: event.beta, gamma: event.gamma, angle }
+      neutral = { beta, gamma, angle }
+      motionSource = source
     }
-    const beta = (event.beta - neutral.beta + 540) % 360 - 180
-    const gamma = (event.gamma - neutral.gamma + 540) % 360 - 180
+    const pitch = (beta - neutral.beta + 540) % 360 - 180
+    const roll = (gamma - neutral.gamma + 540) % 360 - 180
     const radians = angle * Math.PI / 180
-    const x = gamma * Math.cos(radians) + beta * Math.sin(radians)
-    const y = beta * Math.cos(radians) - gamma * Math.sin(radians)
+    const x = roll * Math.cos(radians) + pitch * Math.sin(radians)
+    const y = pitch * Math.cos(radians) - roll * Math.sin(radians)
     const nextX = Math.max(0, Math.min(1, .5 + x / 60))
     const nextY = Math.max(0, Math.min(1, .5 + y / 60))
     const light = Math.min(1, Math.hypot(x, y) / 15)
@@ -67,25 +66,7 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
     Object.assign(motionTarget, { x: nextX, y: nextY, light })
     if (!pointerInside) reset()
   }
-  function attachMotion() {
-    if (motionAttached || events.signal.aborted) return
-    window.addEventListener('deviceorientation', tilt, on)
-    motionAttached = true
-  }
-  async function enableMotion() {
-    if (!orientation || motionAttached || permissionRequested) return
-    permissionRequested = true
-    try {
-      if (!orientation.requestPermission || await orientation.requestPermission() === 'granted') {
-        grantedOrientation = orientation
-        attachMotion()
-      }
-    } catch { /* Touch and keyboard remain available when sensors are blocked. */ }
-    finally { if (!events.signal.aborted) onMotionPermission?.(false) }
-  }
-  const needsPermission = !!orientation?.requestPermission && grantedOrientation !== orientation
-  onMotionPermission?.(needsPermission)
-  if (orientation && !needsPermission) attachMotion()
+  if (browserMotion) window.addEventListener('deviceorientation', event => tilt(event.beta, event.gamma, 'browser'), on)
   function aim(event: PointerEvent) {
     if (paused) return
     pointerInside = true
@@ -181,17 +162,11 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
   scene.addEventListener('pointerup', event => {
     if (event.pointerType !== 'mouse') {
       pointerInside = false; reset()
-      // Request after releasing the touch so a permission sheet cannot trap a drag.
-      if (!paused) void enableMotion()
     }
   }, on)
   scene.addEventListener('pointercancel', () => { pointerInside = false; reset() }, on)
-  scene.addEventListener('click', () => { if (!paused) void enableMotion() }, on)
   card.addEventListener('blur', () => { if (!pointerInside) reset() }, on)
   card.addEventListener('keydown', event => {
-    if (orientation && !paused && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault(); void enableMotion(); return
-    }
     const directions: Record<string, number[]> = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }
     if (event.key === 'Escape') { event.preventDefault(); calibrate(); reset(); return }
     if (!directions[event.key] || paused) return
@@ -203,14 +178,23 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       cancelAnimationFrame(frame); frame = 0; previousTime = 0
-    } else { if (motionAttached) calibrate(); wake() }
+    } else {
+      if (motionSource) { motionSource = undefined; calibrate() }
+      wake()
+    }
   }, on)
   return {
+    setDeviceOrientation(beta: number, gamma: number) {
+      tilt(beta, gamma, 'telegram')
+    },
     setPaused(value: boolean) {
       const resumed = paused && !value
       paused = value; previousTime = 0
       if (paused) { cancelAnimationFrame(frame); frame = 0 }
-      else { if (resumed && motionAttached) calibrate(); wake() }
+      else {
+        if (resumed && motionSource) { motionSource = undefined; calibrate() }
+        wake()
+      }
     },
     dispose() {
       events.abort(); observer.disconnect(); cancelAnimationFrame(frame)

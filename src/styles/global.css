@@ -183,7 +183,6 @@ body { background: var(--ida-black); }
 .holo-scene { position: relative; height: min(100cqh, calc(100cqw / var(--postcard-aspect)), 560px); aspect-ratio: var(--postcard-aspect); perspective: 1000px; pointer-events: auto; }
 /* The input plane stays above the moving face and never tilts with it. */
 .holo-hit-area { position: absolute; inset: -12px; z-index: 2; touch-action: none; }
-.holo-motion-hint { position: absolute; top: calc(100% + 4px); inset-inline-start: 50%; translate: -50% 0; inline-size: max-content; max-inline-size: 100cqw; color: var(--ida-black); font-size: 12px; line-height: 16px; text-align: center; pointer-events: none; }
 .holo-card { position: relative; width: 100%; height: 100%; padding: 0; margin: 0; background: #f8f9f6; border: 0; border-radius: 6px; will-change: transform; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 2px 3px rgb(26 27 29 / 8%), 0 16px 40px -16px rgb(26 27 29 / 40%); }
 .holo-card:focus, .holo-card:focus-visible { outline: none; }
 .holo-surface { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; isolation: isolate; }
@@ -203,6 +202,7 @@ body { background: var(--ida-black); }
 @media (max-height: 420px) and (width < 480px) {
   .postcard-overlay { inset-block-start: calc(var(--ida-gutter) + 60px + var(--ida-safe-top)); overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
   .postcard-layout { min-height: 320px; padding-block-start: 0; }
+  .holo-hit-area, .holo-card { touch-action: pan-y; }
 }
 @media (max-height: 480px) and (min-width: 480px) {
   .intro-copy { inset-inline-end: auto; width: calc(44% - var(--ida-gutter)); }
