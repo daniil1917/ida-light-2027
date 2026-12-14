@@ -146,6 +146,23 @@ try {
   })
   assert.deepEqual(sceneFocus, ['none', 'none'])
   assert.equal(await page.getByText('Нажми, чтобы сбросить этаж', { exact: true }).count(), 0)
+  const pause = page.getByRole('button', { name: 'Приостановить игру' })
+  const sound = page.getByRole('button', { name: 'Выключить звук' })
+  for (const control of [pause, sound]) {
+    const box = await control.boundingBox()
+    assert(box && box.width >= 44 && box.height >= 44)
+  }
+  await pause.press('Space')
+  await page.locator('.pause-label').waitFor()
+  await sound.press('Enter')
+  await page.getByRole('button', { name: 'Включить звук' }).click()
+  await page.getByRole('button', { name: 'Продолжить игру' }).click()
+  await page.locator('.pause-label').waitFor({ state: 'hidden' })
+  const toggles = await page.evaluate(() => {
+    const { paused, soundEnabled, phase } = window.game.getState()
+    return { paused, soundEnabled, phase }
+  })
+  assert.deepEqual(toggles, { paused: false, soundEnabled: true, phase: 'swinging' })
   const balanceMeter = page.getByRole('meter', { name: 'Баланс дома' })
   async function checkBalanceBadge(hasArrow) {
     assert.equal(await balanceMeter.locator('svg').count(), Number(hasArrow))
@@ -153,13 +170,17 @@ try {
       const bounds = meter.getBoundingClientRect()
       const style = getComputedStyle(meter)
       const content = [...meter.querySelector('.balance-reading').children].map(el => el.getBoundingClientRect())
+      const panel = meter.closest('.game-metrics')
+      const counter = panel.querySelector('.floor-total').getBoundingClientRect()
+      const lives = panel.querySelector('.lives').getBoundingClientRect()
       return {
+        fits: counter.right < bounds.left && bounds.right < lives.left && panel.scrollWidth <= panel.clientWidth,
         startGap: content[0].left - bounds.left - parseFloat(style.paddingLeft),
         endGap: bounds.right - content.at(-1).right - parseFloat(style.paddingRight),
         singleRow: content.every(rect => Math.abs((rect.top + rect.bottom) - (bounds.top + bounds.bottom)) < 2),
       }
     })
-    assert(layout.singleRow && Math.abs(layout.startGap) < 1 && Math.abs(layout.endGap) < 1, JSON.stringify(layout))
+    assert(layout.fits && layout.singleRow && Math.abs(layout.startGap) < 1 && Math.abs(layout.endGap) < 1, JSON.stringify(layout))
   }
   await checkBalanceBadge(false)
   const snapshots = []
@@ -235,8 +256,22 @@ try {
     console.log(`Completed physical run ${run + 1}: ${targetFloors} floors and delayed replay`)
   }
   assert.equal((await renderedLanding(await drop(0, 'perfect'))).floor, 1)
-  for (let miss = 0; miss < 3; miss++) await drop(3, 'fail')
+  const heartPaths = page.locator('.lives svg path')
+  const readHearts = () => heartPaths.evaluateAll(paths => paths.map(path => ({
+    shape: path.getAttribute('d'), fill: getComputedStyle(path).fill,
+  })))
+  const fullHearts = await readHearts()
+  assert.equal(fullHearts.length, 3)
+  assert(fullHearts.every(heart => heart.shape && heart.fill !== 'none'))
+  for (let miss = 1; miss <= 3; miss++) {
+    await drop(3, 'fail')
+    await page.getByRole('status', { name: `Осталось жизней: ${3 - miss} из 3` }).waitFor()
+    assert.deepEqual(await readHearts(), fullHearts.map((heart, index) => ({
+      ...heart, fill: index < 3 - miss ? heart.fill : 'none',
+    })))
+  }
   await page.waitForFunction(() => window.game.getState().currentFloor === 0 && window.game.getState().mistakes === 0 && window.game.getState().phase === 'swinging')
+  assert.deepEqual(await readHearts(), fullHearts)
   for (let floor = 0; floor < 5; floor++) {
     await drop(1.116, floor === 4 ? 'collapse' : 'success')
     if (floor === 3) {

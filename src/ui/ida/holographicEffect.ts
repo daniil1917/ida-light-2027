@@ -85,7 +85,7 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
     // transforms/compositing continue, instead of relying on a discarded buffer.
     const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: false, depth: false, preserveDrawingBuffer: true })
     if (!gl || gl.isContextLost()) return
-    releaseContext = () => gl.getExtension('WEBGL_lose_context')?.loseContext()
+    releaseContext = () => { if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext() }
     const shaders: WebGLShader[] = []
     const compile = (type: number, source: string) => {
       const shader = gl.createShader(type)

@@ -21,7 +21,7 @@
 }
 
 [data-scene-lighting="relit"] .game-shell {
-  --palette-blue-end: max(24%, calc(clamp(183px, 115px + 13.5vw, 200px) + var(--ida-safe-top)));
+  --palette-blue-end: max(24%, calc(clamp(202px, 145px + 15vw, 220px) + var(--ida-safe-top)));
   --palette-rise: calc(100% - var(--palette-blue-end));
   --palette-right-mix: linear-gradient(90deg, transparent, rgb(0 0 0 / 3%) 18%, rgb(0 0 0 / 10%) 36%, rgb(0 0 0 / 24%) 54%, rgb(0 0 0 / 46%) 70%, rgb(0 0 0 / 72%) 85%, #000);
   --palette-copy-top: calc(var(--ida-gutter) + var(--palette-copy-offset, 84px) + var(--ida-safe-top));
@@ -85,7 +85,7 @@
 
 @media (max-height: 480px) and (min-width: 480px) {
   [data-scene-lighting="relit"] .game-shell {
-    --palette-blue-end: calc(185px + var(--ida-safe-top));
+    --palette-blue-end: calc(195px + var(--ida-safe-top));
   }
 }
 

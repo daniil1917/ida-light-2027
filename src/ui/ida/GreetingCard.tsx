@@ -73,7 +73,7 @@ export default function GreetingCard() {
           animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
           transition={{ delay: reduced ? 0 : .22, duration: reduced ? 0 : .78, ease: [.16, 1, .3, 1] }}
           onAnimationComplete={() => setReady(true)}>
-          <HolographicCard key={greeting.id} greeting={greeting} />
+          <HolographicCard greeting={greeting} />
         </motion.div>
       </div>
       <motion.div className="postcard-controls" inert={!ready} initial={{ opacity: 0, y: reduced ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduced ? 0 : .65, duration: reduced ? 0 : .35 }}>
@@ -81,7 +81,7 @@ export default function GreetingCard() {
           ? <IdaButton aria-busy={saving} disabled={saving} onClick={saveInTelegram}>Сохранить открытку</IdaButton>
           : <IdaButton type={undefined} asChild><a href={artwork} download={fileName}>Сохранить открытку</a></IdaButton>}
         <IdaButton variant="secondary" className="postcard-replay" onClick={() => { audioManager.userGesture('tap'); useGameStore.getState().start() }}>Построить ещё раз</IdaButton>
-        {saveError && <p className="postcard-status" role="status">Не удалось скачать открытку. Попробуй ещё раз.</p>}
+        {saveError && <p className="postcard-status winter-glass" role="status">Не удалось скачать открытку. Попробуй ещё раз.</p>}
       </motion.div>
     </div>
   </motion.section>

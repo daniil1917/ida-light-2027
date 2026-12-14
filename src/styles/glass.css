@@ -1,0 +1,114 @@
+/* Bright rims frame a more transparent center. */
+.winter-glass {
+  --glass-radius: 12px;
+  --glass-blur: 14px;
+  --glass-top: rgb(255 255 255 / 65%);
+  --glass-bottom: rgb(250 253 255 / 52%);
+  position: relative;
+  isolation: isolate;
+  color: var(--ida-black);
+  border: 0;
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 80%), transparent 32% 78%, rgb(255 255 255 / 30%)),
+    linear-gradient(155deg, var(--glass-top), var(--glass-bottom));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(112%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(112%);
+  box-shadow:
+    inset 0 0 0 1px rgb(247 249 251 / 62%),
+    inset 0 1px 0 rgb(255 255 255 / 85%);
+}
+.glass-toggle {
+  --glass-top: rgb(255 255 255 / 68%);
+  --glass-bottom: rgb(249 253 255 / 53%);
+  --glass-blur: 12.5px;
+  width: 45px;
+  height: 45px;
+}
+.toggle-icon { position: absolute; inset: 0; display: grid; place-items: center; }
+.toggle-icon svg { width: 22px; height: 22px; }
+.glass-toggle > span:last-child { width: 100%; height: 100%; }
+.glass-action, .balance-reading { font-size: 1rem; line-height: 1.25; }
+.glass-action {
+  min-height: 48px;
+  height: auto;
+  padding: 12px 16px;
+  font-weight: 500;
+  text-align: center;
+}
+.ida-action.brand-action {
+  color: var(--ida-white);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 16%), transparent 28% 82%, rgb(255 255 255 / 9%)),
+    var(--ida-blue);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
+}
+.glass-action, .glass-toggle {
+  --hover: transparent;
+  --active: transparent;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 180ms cubic-bezier(.2,0,0,1);
+}
+:is(.glass-action, .glass-toggle):active { scale: .96; transition-duration: 80ms; }
+@media (hover: hover) {
+  .ida-action.brand-action:hover { background-color: #1d50e6; }
+  :is(.ida-action:not(.brand-action), .glass-toggle):hover { --glass-top: rgb(255 255 255 / 80%); }
+}
+:is(.glass-action, .glass-toggle):focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #14316f;
+}
+.glass-action[aria-busy="true"] { opacity: 1; cursor: progress; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.glass-action, .glass-toggle):active { scale: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .winter-glass:not(.brand-action) { background: #f5f8ff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Match the Figma typeface when it is installed. */
+@font-face { font-family: 'Aeonik Pro'; src: local('Aeonik Pro Regular'), local('AeonikPro-Regular'); font-weight: 400; }
+@font-face { font-family: 'Aeonik Pro'; src: local('Aeonik Pro Medium'), local('AeonikPro-Medium'); font-weight: 500; }
+.game-metrics {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 1fr max-content 1fr;
+  align-items: center;
+  height: 56px;
+  padding-inline: 16px;
+  font: 500 18px/20px 'Aeonik Pro', var(--ida-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.floor-counter, .balance-reading, .lives { display: flex; align-items: center; gap: 4px; }
+.balance-reading svg { flex: none; }
+.floor-number { font-size: 24px; }
+.floor-total { font-weight: 400; }
+.lives { justify-self: end; gap: 2px; }
+.lives > :is(img, svg) { flex: none; }
+@media (max-width: 374px) {
+  .game-metrics { padding-inline: 10px; font-size: 16px; }
+  .floor-number { font-size: 22px; }
+}
+@media (max-width: 319px) {
+  .game-metrics { padding-inline: 6px; font-size: 14px; }
+  .balance-reading { font-size: 13px; }
+  .floor-number { font-size: 18px; }
+  .lives { gap: 0; }
+}
+.feedback-container > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.pause-label, .restart-label { padding: 14px; text-align: center; font-size: 16px; }
+.restart-label { display: grid; gap: 4px; font-size: 14px; }
+.restart-label strong { font-size: 18px; font-weight: 500; }
+.game-hud:has(.pause-label, .restart-label) .feedback-container { visibility: hidden; }
+.postcard-status { margin: 0; padding: 8px 12px; font-size: 14px; line-height: 1.4; text-align: center; }

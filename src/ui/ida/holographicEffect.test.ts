@@ -117,11 +117,12 @@ it('keeps the foil usable but disables physical tilt and scale with reduced moti
   key(card, 'ArrowRight'); flush()
   expect(card.style.transform).toBe('rotateX(0.0000deg) rotateY(0.0000deg) scale(1.00000)')
 })
-it.each([[2, false], [3, false], [3, true]] as const)('preserves DPR %s and releases only detached canvases (connected %s)', async (dpr, connected) => {
+it.each([[2, false, false], [3, false, false], [3, true, false], [3, false, true]] as const)(
+  'preserves DPR %s and releases only detached live canvases (connected %s, lost %s)', async (dpr, connected, lost) => {
   vi.stubGlobal('devicePixelRatio', dpr)
   const noop = () => {}, resource = () => ({}), draw = vi.fn(), loseContext = vi.fn()
   const context = {
-    isContextLost: () => false, createShader: resource, shaderSource: noop, compileShader: noop,
+    isContextLost: vi.fn(() => false), createShader: resource, shaderSource: noop, compileShader: noop,
     getShaderParameter: () => true, createProgram: resource, createBuffer: resource, createTexture: resource,
     attachShader: noop, linkProgram: noop, getProgramParameter: () => true, useProgram: noop,
     bindBuffer: noop, bufferData: noop, getAttribLocation: () => 0, enableVertexAttribArray: noop,
@@ -144,10 +145,11 @@ it.each([[2, false], [3, false], [3, true]] as const)('preserves DPR %s and rele
   resize(); flush()
   expect(canvas.width).toBe(300 * dpr)
   expect(canvas.hidden).toBe(false)
+  vi.mocked(context.isContextLost).mockReturnValue(lost)
   effect.dispose(); cleanup = undefined
   expect(loseContext).not.toHaveBeenCalled()
   await Promise.resolve()
-  expect(loseContext).toHaveBeenCalledTimes(connected ? 0 : 1)
+  expect(loseContext).toHaveBeenCalledTimes(connected || lost ? 0 : 1)
 })
 it('retains the active light position when the tab is hidden and restored', () => {
   const { card } = mount()

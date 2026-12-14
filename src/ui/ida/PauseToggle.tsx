@@ -1,14 +1,15 @@
-import { useIcon } from '../fluid/icon-context'
+import { RiPlayLine, RiPauseLine } from '@remixicon/react'
+import { ToggleIcon } from './ToggleIcon'
 import { Button } from '../fluid/button'
 import { useGameStore } from '../../game/store'
 import { audioManager } from '../../audio/AudioManager'
 
 export function PauseToggle() {
   const paused = useGameStore(s => s.paused)
-  const Icon = useIcon(paused ? 'play' : 'pause')
   const label = paused ? 'Продолжить игру' : 'Приостановить игру'
-  return <Button type="button" size="icon" className="h-11 w-11 [&_svg]:h-5 [&_svg]:w-5" aria-label={label} title={label} aria-pressed={paused}
+  return <Button type="button" size="icon" variant="ghost" className="winter-glass glass-toggle" aria-label={label} title={label} aria-pressed={paused}
     onClick={() => { audioManager.userGesture('toggle'); useGameStore.getState().setPaused(!paused) }}>
-    <Icon />
+    <ToggleIcon icon={RiPauseLine} visible={!paused} />
+    <ToggleIcon icon={RiPlayLine} visible={paused} />
   </Button>
 }
