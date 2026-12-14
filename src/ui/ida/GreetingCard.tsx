@@ -81,7 +81,7 @@ export default function GreetingCard() {
           ? <IdaButton aria-busy={saving} disabled={saving} onClick={saveInTelegram}>Сохранить открытку</IdaButton>
           : <IdaButton type={undefined} asChild><a href={artwork} download={fileName}>Сохранить открытку</a></IdaButton>}
         <IdaButton variant="secondary" className="postcard-replay" onClick={() => { audioManager.userGesture('tap'); useGameStore.getState().start() }}>Построить ещё раз</IdaButton>
-        {saveError && <p className="postcard-status winter-glass" role="status">Не удалось скачать открытку. Попробуй ещё раз.</p>}
+        {saveError && <p className="postcard-status winter-glass" role="status">Не&nbsp;удалось скачать. Попробуй&nbsp;ещё&nbsp;раз.</p>}
       </motion.div>
     </div>
   </motion.section>

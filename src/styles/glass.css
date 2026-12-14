@@ -77,7 +77,7 @@
   display: grid;
   grid-template-columns: 1fr max-content 1fr;
   align-items: center;
-  height: 56px;
+  height: var(--game-metrics-height);
   padding-inline: 16px;
   font: 500 18px/20px 'Aeonik Pro', var(--ida-font);
   font-variant-numeric: tabular-nums;
@@ -111,4 +111,4 @@
 .restart-label { display: grid; gap: 4px; font-size: 14px; }
 .restart-label strong { font-size: 18px; font-weight: 500; }
 .game-hud:has(.pause-label, .restart-label) .feedback-container { visibility: hidden; }
-.postcard-status { margin: 0; padding: 8px 12px; font-size: 14px; line-height: 1.4; text-align: center; }
+.postcard-status { margin: 0; padding: 8px 12px; font-size: 14px; line-height: 1.4; text-align: center; text-wrap: balance; }

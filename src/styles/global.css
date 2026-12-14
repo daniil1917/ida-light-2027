@@ -25,7 +25,13 @@ button:disabled { cursor: default; opacity: 0.45; }
 .intro h1 > span { display: block; font-weight: 300; font-size: 1.2em; letter-spacing: -2px; }.title-dot { color: var(--ida-accent); }
 .intro-copy p { color: var(--ida-text-secondary); font-size: 14px; line-height: 1.6; margin: 0; }
 .intro-action { position: absolute; inset-inline: calc(30px + var(--ida-safe-left)) calc(30px + var(--ida-safe-right)); bottom: calc(24px + var(--ida-safe-bottom)); pointer-events: auto; }
-.game-hud { position: absolute; inset: 0; pointer-events: none; }
+.game-hud {
+  --game-metrics-height: 48px;
+  --game-notice-bottom: calc(var(--ida-gutter) + var(--game-metrics-height) + 12px + var(--ida-safe-bottom));
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 
 .loading-screen { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; background: var(--ida-bg); gap: 12px; }.loading-screen p { margin: 0; font-size: 32px; font-weight: 300; }.loading-screen small { font-size: 12px; color: var(--ida-text-secondary); }.loading-logo { width: 132px; height: auto; margin-bottom: 20px; }
 .message-screen { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: start; padding: calc(40px + var(--ida-safe-top)) 30px calc(60px + var(--ida-safe-bottom)); background: var(--ida-bg); }.message-screen h1 { font-size: 38px; line-height: 1.1; font-weight: 400; letter-spacing: -1.5px; }.message-screen p { font-size: 14px; line-height: 1.6; color: var(--ida-text-secondary); max-width: 380px; }.checkpoint { position: absolute; left: 24px; right: 24px; bottom: calc(70px + var(--ida-safe-bottom)); padding: 20px; border: 1px solid var(--ida-border); border-radius: 12px; background: var(--ida-surface-glass); backdrop-filter: blur(14px); }.checkpoint h1 { font-size: 32px; font-weight: 300; line-height: 1.05; letter-spacing: -1.6px; margin: 12px 0; }.checkpoint p { font-size: 14px; line-height: 1.5; color: var(--ida-text-secondary); }.checkpoint .checkpoint-note { font-size: 11px; max-width: 300px; margin: 12px 0 18px; }
@@ -98,8 +104,12 @@ body { background: var(--ida-black); }
 .brand-header { top: calc(var(--ida-gutter) + var(--ida-safe-top)); inset-inline: calc(var(--ida-gutter) + var(--ida-safe-left)) calc(var(--ida-gutter) + var(--ida-safe-right)); }
 .intro-copy { top: calc(var(--ida-gutter) + 76px + var(--ida-safe-top)); inset-inline: calc(var(--ida-gutter) + var(--ida-safe-left)) calc(var(--ida-gutter) + var(--ida-safe-right)); }
 .intro-action, .game-metrics { bottom: calc(var(--ida-gutter) + var(--ida-safe-bottom)); inset-inline: calc(var(--ida-gutter) + var(--ida-safe-left)) calc(var(--ida-gutter) + var(--ida-safe-right)); }
-.feedback-container { position: absolute; display: flex; justify-content: center; inset-inline: calc(var(--ida-gutter) + var(--ida-safe-left)) calc(var(--ida-gutter) + var(--ida-safe-right)); bottom: calc(var(--ida-gutter) + 68px + var(--ida-safe-bottom)); }
-.pause-label, .restart-label { position: absolute; inset: auto calc(var(--ida-gutter) + var(--ida-safe-right)) calc(var(--ida-gutter) + 68px + var(--ida-safe-bottom)) calc(var(--ida-gutter) + var(--ida-safe-left)); }
+.feedback-container, .pause-label, .restart-label {
+  position: absolute;
+  inset-inline: calc(var(--ida-gutter) + var(--ida-safe-left)) calc(var(--ida-gutter) + var(--ida-safe-right));
+  bottom: var(--game-notice-bottom);
+}
+.feedback-container { display: flex; justify-content: center; }
 .message-screen { padding: calc(var(--ida-gutter) + var(--ida-safe-top)) calc(var(--ida-gutter) + var(--ida-safe-right)) calc(var(--ida-gutter) + var(--ida-safe-bottom)) calc(var(--ida-gutter) + var(--ida-safe-left)); }
 .loading-screen { padding: var(--ida-gutter); }
 .checkpoint { inset-inline: calc(var(--ida-gutter) + var(--ida-safe-left)) calc(var(--ida-gutter) + var(--ida-safe-right)); }
