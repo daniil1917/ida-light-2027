@@ -8,7 +8,6 @@ import { celebrationClock as clock, celebrationPhase } from './timeline'
 import { useCelebrationStore } from './celebrationStore'
 import { CELEBRATION as C } from './celebrationConfig'
 import { useDevSettings } from '../game/devSettings'
-import { findGreeting } from '../game/greetings'
 
 export function CelebrationController() {
   const complete = useGameStore(s => isFinalState(s.state))
@@ -18,13 +17,6 @@ export function CelebrationController() {
   const completed = useRef<number | null>(null)
   useEffect(() => {
     if (complete) {
-      // Decode the selected variant during the house finale, before its reveal.
-      const selected = findGreeting(useGameStore.getState().greetingId)
-      if (selected) {
-        const postcard = new Image()
-        postcard.src = selected.artwork
-        void postcard.decode().catch(() => {})
-      }
       if (clock.sessionId !== sessionId) completed.current = null
       clock.begin(sessionId, reduced)
       useCelebrationStore.setState({ sessionId, phase: celebrationPhase(clock.elapsed, reduced), reduced })

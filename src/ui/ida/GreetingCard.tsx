@@ -5,6 +5,7 @@ import { findGreeting } from '../../game/greetings'
 import { audioManager } from '../../audio/AudioManager'
 import { requestTelegramDownload } from '../../telegram/telegram'
 import { IdaButton } from './IdaButton'
+import { usePostcard } from './usePostcard'
 import { HolographicCard } from './HolographicCard'
 
 export default function GreetingCard() {
@@ -12,6 +13,8 @@ export default function GreetingCard() {
   const telegram = useGameStore(s => s.telegramStatus === 'connected')
   const reduced = !!useReducedMotion()
   const greeting = findGreeting(id)
+  const visible = useGameStore(s => s.state === 'greeting')
+  const postcard = usePostcard(greeting)
   const [ready, setReady] = useState(reduced)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
@@ -19,10 +22,10 @@ export default function GreetingCard() {
   const fallbackFile = useRef<File | null>(null)
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (ready) panel.current?.querySelector<HTMLElement>('.holo-card')?.focus({ preventScroll: true })
-  }, [ready])
+    if (visible && ready) panel.current?.querySelector<HTMLElement>('.holo-card')?.focus({ preventScroll: true })
+  }, [ready, visible])
   useEffect(() => () => saveRequest.current?.abort(), [])
-  if (!greeting) return null
+  if (!visible || !greeting) return null
   const fileName = `ida-light-2027-${greeting.id}.png`
   const artwork = greeting.artwork
 
@@ -73,7 +76,7 @@ export default function GreetingCard() {
           animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
           transition={{ delay: reduced ? 0 : .22, duration: reduced ? 0 : .78, ease: [.16, 1, .3, 1] }}
           onAnimationComplete={() => setReady(true)}>
-          <HolographicCard greeting={greeting} />
+          <HolographicCard greeting={greeting} {...postcard} />
         </motion.div>
       </div>
       <motion.div className="postcard-controls" inert={!ready} initial={{ opacity: 0, y: reduced ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduced ? 0 : .65, duration: reduced ? 0 : .35 }}>

@@ -127,8 +127,8 @@ body { background: var(--ida-black); }
 .holo-card { position: relative; width: 100%; height: 100%; padding: 0; margin: 0; background: #f8f9f6; border: 0; border-radius: 6px; will-change: transform; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 2px 3px rgb(26 27 29 / 8%), 0 16px 40px -16px rgb(26 27 29 / 40%); }
 .holo-card:focus, .holo-card:focus-visible { outline: none; }
 .holo-surface { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; isolation: isolate; }
-.holo-artwork, .holo-foil { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
-.holo-artwork { object-fit: contain; }
+.holo-artwork, .holo-detail, .holo-foil { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.holo-artwork, .holo-detail { object-fit: contain; }
 .holo-foil { z-index: 1; }
 .holo-foil[hidden] { display: none; }
 .postcard-controls { flex-shrink: 0; width: 100%; display: grid; gap: 12px; pointer-events: auto; }

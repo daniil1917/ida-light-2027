@@ -5,7 +5,7 @@ import { useGameStore } from '../../game/store'
 import { watchTelegramOrientation } from '../../telegram/orientation'
 import { holographicEffect } from './holographicEffect'
 
-export function HolographicCard({ greeting }: { greeting: Greeting }) {
+export function HolographicCard({ greeting, preview, detail }: { greeting: Greeting; preview: string; detail?: string }) {
   const scene = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null), image = useRef<HTMLImageElement>(null)
   const effect = useRef<ReturnType<typeof holographicEffect> | null>(null)
@@ -13,18 +13,19 @@ export function HolographicCard({ greeting }: { greeting: Greeting }) {
   const paused = useGameStore(s => s.paused)
   const telegram = useGameStore(s => s.telegramStatus === 'connected')
   const [failedArtwork, setFailedArtwork] = useState<string | null>(null)
-  const failed = failedArtwork === greeting.artwork
+  const artwork = failedArtwork === greeting.artwork ? detail : preview
+  const failed = !artwork
   // Hide the previous foil before the browser paints a replacement image.
   useLayoutEffect(() => {
     if (canvas.current) canvas.current.hidden = true
-  }, [greeting.artwork, failed])
+  }, [artwork, failed])
   useEffect(() => {
     if (!scene.current || !card.current || !canvas.current || !image.current || failed) return
     const controller = holographicEffect(scene.current, card.current, canvas.current, image.current, reduced)
     effect.current = controller
     controller.setPaused(useGameStore.getState().paused)
     return () => { controller.dispose(); effect.current = null }
-  }, [greeting.artwork, reduced, failed])
+  }, [artwork, reduced, failed])
   useEffect(() => { effect.current?.setPaused(paused) }, [paused])
   useEffect(() => {
     const controller = effect.current
@@ -34,13 +35,14 @@ export function HolographicCard({ greeting }: { greeting: Greeting }) {
       // Touch and keyboard still work if the host cannot supply motion data.
     })
     return () => tracker.abort()
-  }, [greeting.artwork, failed, paused, reduced, telegram])
+  }, [artwork, failed, paused, reduced, telegram])
   return <div className="holo-scene" data-artwork-failed={failed || undefined} ref={scene}
     style={{ '--postcard-aspect': greeting.width / greeting.height } as CSSProperties}>
     <article className="holo-card" ref={card} tabIndex={0} aria-label="Новогодняя голографическая открытка" aria-describedby="postcard-instructions">
       <div className="holo-surface">
         {failed ? <div className="postcard-fallback"><p>{greeting.title}</p><p>{greeting.text}</p><button type="button" className="winter-glass glass-action" onClick={() => setFailedArtwork(null)}>Загрузить открытку</button></div>
-          : <img key={greeting.artwork} ref={image} className="holo-artwork" src={greeting.artwork} width={greeting.width} height={greeting.height} alt={greeting.alt} draggable={false} onError={() => setFailedArtwork(greeting.artwork)} />}
+          : <img key={greeting.id} ref={image} className="holo-artwork" src={artwork} decoding="sync" width={greeting.width} height={greeting.height} alt={greeting.alt} draggable={false} onError={() => setFailedArtwork(greeting.artwork)} />}
+        {detail && artwork !== detail && <img className="holo-detail" src={detail} alt="" draggable={false} />}
         {/* Keep one WebGL context when replacing the artwork. */}
         <canvas ref={canvas} className="holo-foil" aria-hidden="true" />
       </div>

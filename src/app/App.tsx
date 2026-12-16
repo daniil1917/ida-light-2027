@@ -124,7 +124,7 @@ export default function App({ LoadingView = LoadingScreen, skipIntro = false, pa
         {loading && <LoadingView key="loading" onReady={completeOpening} />}
         {state === 'intro' && !loading && <IntroScreen key="intro" />}
         {playing && <GameHUD key="game" />}
-        {state === 'greeting' && <SceneErrorBoundary key="greeting"><Suspense fallback={<p className="sr-only" role="status">Готовим пожелание…</p>}><GreetingCard /></Suspense></SceneErrorBoundary>}
+        {isFinalState(state) && <SceneErrorBoundary key="greeting"><Suspense fallback={<p className="sr-only" role="status">Готовим пожелание…</p>}><GreetingCard /></Suspense></SceneErrorBoundary>}
         {state === 'error' && <ErrorScreen key="error" message={error ?? 'Открой игру снова.'} />}
       </AnimatePresence>}
       {isFinalState(state) && !cinematic.reduced && <ConfettiLayer key={sessionId} />}

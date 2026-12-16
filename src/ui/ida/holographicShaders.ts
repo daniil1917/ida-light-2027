@@ -46,8 +46,10 @@ export const fragmentSource = `
           float luminance = dot(base.rgb, vec3(.2126, .7152, .0722));
           float foil = flake * (.12 + .70 * band + .14 * highlight);
           foil *= mix(.62, 1., smoothstep(.12, .66, luminance));
-          vec3 color = mix(base.rgb, foilColor, foil * strength * inner);
-          color += rainbow * band * flake * .12 * strength * inner;
-          color += (fine - .5) * .025 * wideBand * strength * inner;
-          gl_FragColor = vec4(clamp(color, 0., 1.), 1.);
+          // Only the light is composited. The browser keeps the complete artwork
+          // visible underneath, including when WebGL is unavailable or lost.
+          float alpha = foil * strength * inner;
+          vec3 color = foilColor + rainbow * band * .12;
+          color += (fine - .5) * .025 * wideBand;
+          gl_FragColor = vec4(clamp(color, 0., 1.), alpha);
         }`

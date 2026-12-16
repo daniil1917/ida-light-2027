@@ -197,6 +197,19 @@ try {
   async function renderedLanding(attempt) {
     return (await page.waitForFunction(id => window.landings[id], attempt)).jsonValue()
   }
+  // Deliver only half the selected WebP on the first attempt, then hold the retry
+  // until the complete, embedded version is visible and usable.
+  let attempts = 0
+  let releaseDetail
+  const allowDetail = new Promise(resolve => { releaseDetail = resolve })
+  await page.route('**/postcards/*.webp', async route => {
+    if (++attempts === 1) {
+      const file = await readFile('public' + new URL(route.request().url()).pathname)
+      return route.fulfill({ contentType: 'image/webp', body: file.subarray(0, file.length / 2) })
+    }
+    await allowDetail
+    return route.continue()
+  })
   // The shared CI runner uses software rendering. Keep a full game plus replay
   // there, and three full games for local regression runs.
   for (let run = 0; run < (process.env.CI ? 1 : 3); run++) {
@@ -217,10 +230,24 @@ try {
     const sizes = await page.locator('.postcard-controls > :is(button, a)').evaluateAll(controls => controls.map(control => getComputedStyle(control).fontSize))
     assert.deepEqual(sizes, ['16px', '16px'])
     if (run === 0) {
+      assert.equal(await page.locator('.holo-detail').count(), 0)
+      const preview = await page.locator('.holo-artwork').evaluate(async image => {
+        await image.decode()
+        return image.src.startsWith('data:image/webp;') && image.naturalWidth >= 400
+      })
+      assert(preview)
+      releaseDetail()
+      const dimensions = await page.locator('.holo-detail').evaluate(async image => {
+        await image.decode()
+        return [image.naturalWidth, image.naturalHeight]
+      })
+      assert.equal(attempts, 2)
       const save = page.getByRole('link', { name: 'Сохранить открытку' })
       const [download] = await Promise.all([page.waitForEvent('download'), save.click()])
       const artwork = await save.getAttribute('href')
-      assert.deepEqual(await readFile(await download.path()), await readFile(`public${artwork}`))
+      const original = await readFile(`public${artwork}`)
+      assert.deepEqual(await readFile(await download.path()), original)
+      assert.deepEqual(dimensions, [original.readUInt32BE(16), original.readUInt32BE(20)])
       const ratios = await page.locator('.holo-artwork').evaluate(async image => {
         await image.decode()
         return [image.clientWidth / image.clientHeight, image.naturalWidth / image.naturalHeight]
