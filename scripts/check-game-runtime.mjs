@@ -253,6 +253,33 @@ try {
         return [image.clientWidth / image.clientHeight, image.naturalWidth / image.naturalHeight]
       })
       assert(Math.abs(ratios[0] - ratios[1]) < .01)
+      const foil = page.locator('.holo-foil')
+      await page.locator('.holo-hit-area').hover()
+      // Check real GPU output. Tilt-only assertions miss a foil layer that washes out the image.
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('.holo-foil')
+        const gl = canvas?.getContext('webgl')
+        if (!gl || canvas.hidden) return false
+        const center = new Uint8Array(4)
+        gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, center)
+        return center[3] >= 9
+      })
+      const layer = await foil.evaluate(canvas => {
+        const gl = canvas.getContext('webgl')
+        const pixels = new Uint8Array(canvas.width * canvas.height * 4)
+        gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        let peakAlpha = 0, invalidPixels = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          const alpha = pixels[i + 3]
+          peakAlpha = Math.max(peakAlpha, alpha)
+          if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) > alpha) invalidPixels++
+        }
+        return { peakAlpha, invalidPixels, premultiplied: gl.getContextAttributes().premultipliedAlpha }
+      })
+      assert.equal(layer.premultiplied, true)
+      assert.equal(layer.invalidPixels, 0)
+      assert(layer.peakAlpha > 8 && layer.peakAlpha <= Math.ceil(.24 * 255), JSON.stringify(layer))
+      await page.mouse.move(0, 0)
       assert.equal(await page.locator('.postcard-status').count(), 0)
       assert.equal(page.url(), url)
       assert.equal(await page.getByText('Открытка сохранена', { exact: false }).count(), 0)

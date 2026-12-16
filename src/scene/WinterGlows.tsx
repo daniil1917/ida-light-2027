@@ -11,11 +11,19 @@ const groundRotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -
 const relitGlowOpacity = .43
 const warmRoomBulbs = layout.glow.floor.filter(point => point.radius <= .1)
   .map(point => ({ ...point, radius: .12, color: '#ffc080' }))
-const groundSpills: Glow[] = layout.glow.site.filter(point => point.radius > .2).map(point => {
-  const [x, , z] = point.position
-  const offset = .48 / Math.hypot(x, z)
-  return { position: [x * (1 + offset), -.845, z * (1 + offset)], radius: .72, color: '#ffb879', ground: true }
-})
+
+function relitSiteGlows(tint: string): Glow[] {
+  // Keep the bright cores of diffuse reflections under the platform on tinted backgrounds.
+  const spills = layout.glow.site.filter(point => point.radius > .2).map<Glow>(point => {
+    const [x, , z] = point.position
+    const offset = tint ? 0 : .48 / Math.hypot(x, z)
+    return {
+      position: [x * (1 + offset), -.845, z * (1 + offset)],
+      radius: tint ? 1.12 : .72, color: tint || '#ffb879', ground: true,
+    }
+  })
+  return [...layout.glow.site, ...spills]
+}
 
 function writeGlows(mesh: InstancedMesh, points: Glow[], rotation: Quaternion, relit: boolean, start = 0, x = 0, y = 0) {
   const matrix = new Matrix4(), position = new Vector3(), scale = new Vector3(), color = new Color()
@@ -42,13 +50,17 @@ export function WinterGlows({ pastel, relit, activeFloor, collapseRoot }: {
   const roomBulbs = FloorBody.some(part => !Array.isArray(part.material) && part.material.userData.glazingRows === 4)
     ? warmRoomBulbs : layout.glow.floor
   const camera = useThree(s => s.camera)
+  const canvas = useThree(s => s.gl.domElement)
+  const site = useMemo(() => relit
+    ? relitSiteGlows(getComputedStyle(canvas).getPropertyValue('--ground-spill-color').trim())
+    : layout.glow.site, [canvas, relit])
   const floors = useGameStore(s => s.floors)
   const collapse = useGameStore(s => s.collapse)
   const ref = useRef<InstancedMesh>(null)
   const moving = useRef<InstancedMesh>(null)
   const falling = useRef<InstancedMesh>(null)
-  const uploaded = useRef<{ mesh: InstancedMesh; floors: PlacedFloor[]; rotation: Quaternion; relit: boolean } | null>(null)
-  const capacity = layout.glow.site.length + roomBulbs.length * (G.targetFloors + 1) + (relit ? groundSpills.length : 0)
+  const uploaded = useRef<{ mesh: InstancedMesh; floors: PlacedFloor[]; rotation: Quaternion; site: Glow[] } | null>(null)
+  const capacity = site.length + roomBulbs.length * (G.targetFloors + 1)
   const opacity = relit ? relitGlowOpacity : pastel ? .3 : .2
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64
@@ -62,11 +74,10 @@ export function WinterGlows({ pastel, relit, activeFloor, collapseRoot }: {
     const mesh = ref.current
     if (!mesh) return
     const standing = collapse ? floors.slice(0, collapse.fromFloor) : floors
-    const site = relit ? [...layout.glow.site, ...groundSpills] : layout.glow.site
     const rotation = camera.quaternion
     const previous = uploaded.current
     let unchanged = 0
-    if (previous?.mesh === mesh && previous.relit === relit && Math.abs(previous.rotation.dot(rotation)) > 1 - 1e-10) {
+    if (previous?.mesh === mesh && previous.site === site && Math.abs(previous.rotation.dot(rotation)) > 1 - 1e-10) {
       while (unchanged < standing.length && previous.floors[unchanged] === standing[unchanged]) unchanged++
     } else {
       writeGlows(mesh, site, rotation, relit)
@@ -79,8 +90,8 @@ export function WinterGlows({ pastel, relit, activeFloor, collapseRoot }: {
       writeGlows(mesh, roomBulbs, rotation, relit, site.length + (i + 1) * stride, x, y)
     }
     mesh.count = site.length + (standing.length + 1) * stride
-    uploaded.current = { mesh, floors: standing, rotation: rotation.clone(), relit }
-  }, [camera, floors, collapse, relit, roomBulbs])
+    uploaded.current = { mesh, floors: standing, rotation: rotation.clone(), site }
+  }, [camera, floors, collapse, relit, roomBulbs, site])
   useLayoutEffect(() => {
     if (moving.current) writeGlows(moving.current, roomBulbs, camera.quaternion, relit)
   }, [camera, relit, roomBulbs])

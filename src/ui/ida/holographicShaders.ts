@@ -21,35 +21,28 @@ export const fragmentSource = `
         }
         void main() {
           vec4 base = texture2D(artwork, uv);
-          vec2 pixel = uv * vec2(289., 410.42775665);
-          float inner = 1.;
-
-          // Slightly irregular, tightly packed foil flakes, fixed to the card.
-          vec2 grid = pixel / 2.8;
+          // Subtle grain modulates the sweep without obscuring text on the card.
+          vec2 grid = uv * vec2(180., 255.);
           vec2 tile = floor(grid);
           float random = hash(tile);
           vec2 center = vec2(.25 + .5 * hash(tile + 13.7), .25 + .5 * hash(tile + 37.3));
           vec2 delta = (fract(grid) - center) / vec2(.33 + random * .10, .30 + random * .12);
-          float flake = (1. - smoothstep(.65, 1.15, length(delta))) * (.42 + random * .58);
-          float fine = hash(floor(pixel * 1.8));
+          float flake = (1. - smoothstep(.45, 1.25, length(delta))) * (.42 + random * .58);
 
           // A curved spectral strip moves over the artwork as the card tilts.
           float sweep = (pointer.x - .5) * .82 - (pointer.y - .5) * .34;
           float bandPosition = clamp(.50 + sweep * .52, .20, .80);
           float diagonal = uv.x + uv.y * .12 + sin(uv.y * 5.8) * .055 - .08;
-          float band = exp(-pow((diagonal - bandPosition) / .155, 2.));
-          float wideBand = exp(-pow((diagonal - bandPosition) / .40, 2.));
+          float bandOffset = (diagonal - bandPosition) / .155;
+          float band = exp(-bandOffset * bandOffset);
           float hue = diagonal * 1.55 + pointer.x * .75 - pointer.y * .32 + random * .15;
           vec3 rainbow = spectrum(hue);
-          vec3 foilColor = mix(vec3(.91, .98, 1.), rainbow, .88 * band);
-          float highlight = pow(max(0., 1. - length((uv - pointer) * vec2(.8, .65))), 3.);
+          vec3 foilColor = mix(vec3(.86, .94, 1.), rainbow, .60 * band);
           float luminance = dot(base.rgb, vec3(.2126, .7152, .0722));
-          float foil = flake * (.12 + .70 * band + .14 * highlight);
-          foil *= mix(.62, 1., smoothstep(.12, .66, luminance));
-          // Only the light is composited. The browser keeps the complete artwork
-          // visible underneath, including when WebGL is unavailable or lost.
-          float alpha = foil * strength * inner;
-          vec3 color = foilColor + rainbow * band * .12;
-          color += (fine - .5) * .025 * wideBand;
-          gl_FragColor = vec4(clamp(color, 0., 1.), alpha);
+          float foil = band * mix(.40, 1., flake);
+          foil *= mix(1., .50, smoothstep(.45, .90, luminance));
+          // Match the canvas's premultiplied alpha contract, including transparent pixels.
+          // Limit the sweep so the full-resolution artwork stays legible underneath.
+          float alpha = .24 * clamp(foil * strength, 0., 1.);
+          gl_FragColor = vec4(foilColor * alpha, alpha);
         }`

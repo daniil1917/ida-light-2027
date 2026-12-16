@@ -83,7 +83,7 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
     canvas.hidden = true
     // This small canvas renders on demand. Keep its final frame while CSS 3D
     // transforms/compositing continue, instead of relying on a discarded buffer.
-    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: false, depth: false, preserveDrawingBuffer: true })
+    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true })
     if (!gl || gl.isContextLost()) return
     releaseContext = () => { if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext() }
     const shaders: WebGLShader[] = []

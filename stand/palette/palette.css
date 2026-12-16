@@ -21,6 +21,7 @@
 }
 
 [data-scene-lighting="relit"] .game-shell {
+  --ground-spill-color: #d3e6ff;
   --palette-blue-end: max(24%, calc(clamp(202px, 145px + 15vw, 220px) + var(--ida-safe-top)));
   --palette-rise: calc(100% - var(--palette-blue-end));
   --palette-copy-top: calc(var(--ida-gutter) + var(--palette-copy-offset, 84px) + var(--ida-safe-top));
