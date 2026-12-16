@@ -80,10 +80,11 @@ function SceneReady() {
     // Warm up the finale and every material during loading. compileAsync also
     // visits hidden meshes, so the scene needs no separate cubemap pre-render.
     if (useGameStore.getState().state === 'loading') {
-      void Promise.all([preloadConfetti(), import('../ui/ida/GreetingCard'), renderer.compileAsync(scene, camera)]).then(() => {
-      if (!active) return
-      useAssetLoading.setState({ progress: 100 })
-      useGameStore.getState().ready()
+      void Promise.all([preloadConfetti(), import('../ui/ida/GreetingCard'), renderer.compileAsync(scene, camera)]).then(([, postcard]) => {
+        if (!active) return
+        postcard.preparePostcardCanvas()
+        useAssetLoading.setState({ progress: 100 })
+        useGameStore.getState().ready()
       }).catch(() => { if (active) useGameStore.getState().reportError('Не удалось подготовить игру. Проверь соединение и открой её снова.') })
     }
     const lost = (event: Event) => {

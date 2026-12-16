@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { holographicEffect } from './holographicEffect'
+import { holographicEffect, preparePostcardCanvas, takePostcardCanvas } from './holographicEffect'
 
 class Element extends EventTarget {
   style = { transform: '' }
@@ -117,14 +117,12 @@ it('keeps the foil usable but disables physical tilt and scale with reduced moti
   key(card, 'ArrowRight'); flush()
   expect(card.style.transform).toBe('rotateX(0.0000deg) rotateY(0.0000deg) scale(1.00000)')
 })
-it.each([[2, false, false], [3, false, false], [3, true, false], [3, false, true]] as const)(
-  'preserves DPR %s and releases only detached live canvases (connected %s, lost %s)', async (dpr, connected, lost) => {
-  vi.stubGlobal('devicePixelRatio', dpr)
+function mockWebGL() {
   const noop = () => {}, resource = () => ({}), draw = vi.fn(), loseContext = vi.fn()
   const context = {
     isContextLost: vi.fn(() => false), createShader: resource, shaderSource: noop, compileShader: noop,
     getShaderParameter: () => true, createProgram: resource, createBuffer: resource, createTexture: resource,
-    attachShader: noop, linkProgram: noop, getProgramParameter: () => true, useProgram: noop,
+    attachShader: noop, detachShader: noop, linkProgram: vi.fn(), getProgramParameter: () => true, useProgram: noop,
     bindBuffer: noop, bufferData: noop, getAttribLocation: () => 0, enableVertexAttribArray: noop,
     vertexAttribPointer: noop, getUniformLocation: resource, bindTexture: noop, texParameteri: noop,
     uniform1i: noop, texImage2D: vi.fn(), viewport: noop, uniform2f: noop, uniform1f: noop, drawArrays: draw,
@@ -132,6 +130,12 @@ it.each([[2, false, false], [3, false, false], [3, true, false], [3, false, true
     deleteTexture: vi.fn(), deleteBuffer: noop, deleteProgram: noop, deleteShader: noop,
     getExtension: () => ({ loseContext }),
   } as unknown as WebGLRenderingContext
+  return { context, draw, loseContext }
+}
+it.each([[2, false, false], [3, false, false], [3, true, false], [3, false, true]] as const)(
+  'preserves DPR %s and releases only detached live canvases (connected %s, lost %s)', async (dpr, connected, lost) => {
+  vi.stubGlobal('devicePixelRatio', dpr)
+  const { context, draw, loseContext } = mockWebGL()
   const { scene, canvas, effect } = mount(false, context)
   canvas.isConnected = connected
   flush()
@@ -166,6 +170,45 @@ it.each([[2, false, false], [3, false, false], [3, true, false], [3, false, true
   expect(loseContext).not.toHaveBeenCalled()
   await Promise.resolve()
   expect(loseContext).toHaveBeenCalledTimes(connected || lost ? 0 : 1)
+})
+it('drops superseded image bitmaps and closes them even after replay', async () => {
+  const pending: Array<(bitmap: ImageBitmap) => void> = []
+  vi.stubGlobal('createImageBitmap', () => new Promise<ImageBitmap>(resolve => pending.push(resolve)))
+  const { context } = mockWebGL()
+  const { effect } = mount(false, context)
+  effect.setArtwork({ complete: true, naturalWidth: 1400 } as HTMLImageElement)
+  const preview = { close: vi.fn() } as unknown as ImageBitmap
+  const detail = { close: vi.fn() } as unknown as ImageBitmap
+  pending[1](detail); pending[0](preview)
+  await Promise.resolve()
+  expect(context.texImage2D).toHaveBeenCalledTimes(1)
+  expect(vi.mocked(context.texImage2D).mock.calls.at(-1)?.at(-1)).toBe(detail)
+  expect(detail.close).toHaveBeenCalledOnce()
+  expect(preview.close).toHaveBeenCalledOnce()
+  effect.setArtwork({ complete: true, naturalWidth: 1500 } as HTMLImageElement)
+  effect.dispose(); cleanup = undefined
+  const stale = { close: vi.fn() } as unknown as ImageBitmap
+  pending[2](stale)
+  await Promise.resolve()
+  expect(stale.close).toHaveBeenCalledOnce()
+  expect(context.texImage2D).toHaveBeenCalledTimes(1)
+})
+it('can reuse the pipeline warmed on the loading screen after a replay', async () => {
+  const { context } = mockWebGL()
+  const foil = new Element()
+  foil.context = context
+  Object.assign(document, { createElement: () => foil })
+  preparePostcardCanvas()
+  const canvas = takePostcardCanvas()
+  const scene = new Element() as unknown as HTMLElement
+  const card = new Element() as unknown as HTMLElement
+  const image = { complete: true, naturalWidth: 1052 } as HTMLImageElement
+  const effect = holographicEffect(scene, card, canvas, image, false, true)
+  expect(canvas).toBe(foil)
+  expect(context.linkProgram).toHaveBeenCalledOnce()
+  effect.dispose()
+  await Promise.resolve()
+  expect(takePostcardCanvas()).toBe(foil)
 })
 it('retains the active light position when the tab is hidden and restored', () => {
   const { card } = mount()

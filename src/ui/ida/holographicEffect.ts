@@ -1,10 +1,73 @@
 import { fragmentSource, vertexSource } from './holographicShaders'
 
+type FoilPipeline = {
+  gl: WebGLRenderingContext
+  program: WebGLProgram
+  buffer: WebGLBuffer
+  position: number
+  pointer: WebGLUniformLocation | null
+  strength: WebGLUniformLocation | null
+}
+
+const pipelines = new WeakMap<HTMLCanvasElement, FoilPipeline>()
+let standbyCanvas: HTMLCanvasElement | undefined
+
+function preparePipeline(canvas: HTMLCanvasElement): FoilPipeline | undefined {
+  const cached = pipelines.get(canvas)
+  if (cached && !cached.gl.isContextLost()) return cached
+  // Keep the last foil frame while the browser composites the card's CSS tilt.
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true })
+  if (!gl || gl.isContextLost()) return
+  const shaders: WebGLShader[] = []
+  const compile = (type: number, source: string) => {
+    const shader = gl.createShader(type)
+    if (!shader) return null
+    shaders.push(shader)
+    gl.shaderSource(shader, source); gl.compileShader(shader)
+    return shader
+  }
+  const vertex = compile(gl.VERTEX_SHADER, vertexSource), fragment = compile(gl.FRAGMENT_SHADER, fragmentSource)
+  const program = gl.createProgram(), buffer = gl.createBuffer()
+  if (vertex && fragment && program && buffer) {
+    gl.attachShader(program, vertex); gl.attachShader(program, fragment); gl.linkProgram(program)
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      shaders.forEach(shader => { gl.detachShader(program, shader); gl.deleteShader(shader) })
+      gl.useProgram(program)
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW)
+      gl.uniform1i(gl.getUniformLocation(program, 'artwork'), 0)
+      const pipeline = {
+        gl, program, buffer, position: gl.getAttribLocation(program, 'position'),
+        pointer: gl.getUniformLocation(program, 'pointer'), strength: gl.getUniformLocation(program, 'strength'),
+      }
+      pipelines.set(canvas, pipeline)
+      return pipeline
+    }
+  }
+  shaders.forEach(shader => gl.deleteShader(shader))
+  gl.deleteProgram(program); gl.deleteBuffer(buffer)
+}
+
+export function preparePostcardCanvas() {
+  if (standbyCanvas) return
+  const canvas = document.createElement('canvas')
+  canvas.className = 'holo-foil'
+  canvas.width = canvas.height = 1
+  // A device can still display postcards as images if a second context fails.
+  try { if (preparePipeline(canvas)) standbyCanvas = canvas } catch { /* Optional foil. */ }
+}
+
+export function takePostcardCanvas() {
+  const prepared = standbyCanvas
+  standbyCanvas = undefined
+  return prepared && !pipelines.get(prepared)?.gl.isContextLost() ? prepared : document.createElement('canvas')
+}
+
 type MotionSource = 'browser' | 'telegram'
 
 /** Original tilt/foil interaction, with lifecycle cleanup for React and pause support. */
 export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas: HTMLCanvasElement,
-  artwork: HTMLImageElement, reducedMotion: boolean) {
+  artwork: HTMLImageElement, reducedMotion: boolean, recycle = false) {
   const state = { x: .5, y: .5, light: 0 }, target = { ...state }
   const motionTarget = { ...state }
   const events = new AbortController()
@@ -19,6 +82,7 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
   let disposeGL: (() => void) | undefined
   let releaseContext: (() => void) | undefined
   let artworkSource = artwork
+  let artworkVersion = 0
   let uploadArtwork: (() => void) | undefined
 
   function render(time: number) {
@@ -80,43 +144,31 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
   }
 
   function initGL() {
+    artworkVersion++
     disposeGL?.()
     draw = undefined; resizeGL = undefined; disposeGL = undefined; uploadArtwork = undefined
     canvas.hidden = true
-    // This small canvas renders on demand. Keep its final frame while CSS 3D
-    // transforms/compositing continue, instead of relying on a discarded buffer.
-    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true })
-    if (!gl || gl.isContextLost()) return
-    releaseContext = () => { if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext() }
-    const shaders: WebGLShader[] = []
-    const compile = (type: number, source: string) => {
-      const shader = gl.createShader(type)
-      if (!shader) return null
-      shaders.push(shader)
-      gl.shaderSource(shader, source); gl.compileShader(shader)
-      return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null
+    const pipeline = preparePipeline(canvas)
+    if (!pipeline) return
+    const { gl, program, buffer, position, pointer, strength } = pipeline
+    releaseContext = () => {
+      if (gl.isContextLost()) return
+      if (recycle && !standbyCanvas) {
+        canvas.width = canvas.height = 1
+        standbyCanvas = canvas
+      } else gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
-    const vertex = compile(gl.VERTEX_SHADER, vertexSource), fragment = compile(gl.FRAGMENT_SHADER, fragmentSource)
-    const program = gl.createProgram(), buffer = gl.createBuffer(), texture = gl.createTexture()
-    disposeGL = () => {
-      gl.deleteTexture(texture); gl.deleteBuffer(buffer); gl.deleteProgram(program)
-      shaders.forEach(shader => gl.deleteShader(shader))
-    }
-    if (!vertex || !fragment || !program || !buffer || !texture) { disposeGL(); return }
-    gl.attachShader(program, vertex); gl.attachShader(program, fragment); gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { disposeGL(); return }
+    const texture = gl.createTexture()
+    if (!texture) return
+    disposeGL = () => gl.deleteTexture(texture)
     gl.useProgram(program)
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW)
-    const position = gl.getAttribLocation(program, 'position')
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
-    const pointer = gl.getUniformLocation(program, 'pointer'), strength = gl.getUniformLocation(program, 'strength')
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.uniform1i(gl.getUniformLocation(program, 'artwork'), 0)
     let ready = false
     resizeGL = () => {
       const dpr = Math.min(devicePixelRatio || 1, 3)
@@ -129,12 +181,23 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
     }
     uploadArtwork = () => {
       if (!artworkSource.complete || !artworkSource.naturalWidth || gl.isContextLost()) return
-      ready = false
-      try {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, artworkSource)
-        if (gl.getError() !== gl.NO_ERROR) { canvas.hidden = true; return }
-        ready = true; resizeGL?.(); wake()
-      } catch { canvas.hidden = true }
+      const source = artworkSource
+      const version = ++artworkVersion
+      const upload = (pixels: TexImageSource) => {
+        if (artworkVersion !== version || gl.isContextLost()) return
+        ready = false
+        try {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+          if (gl.getError() !== gl.NO_ERROR) { canvas.hidden = true; return }
+          ready = true; resizeGL?.(); wake()
+        } catch { canvas.hidden = true }
+      }
+      // Prepare pixels asynchronously when supported. Uploads from an old
+      // image or a lost context can finish after replay or a detail upgrade.
+      if (typeof createImageBitmap !== 'function') upload(source)
+      else void createImageBitmap(source, { premultiplyAlpha: 'none' }).then(bitmap => {
+        try { upload(bitmap) } finally { bitmap.close() }
+      }, () => upload(source))
     }
     draw = () => {
       if (!ready || gl.isContextLost()) return
@@ -149,6 +212,8 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault()
     canvas.hidden = true
+    artworkVersion++
+    pipelines.delete(canvas)
     // The lost context already discarded these handles. Rebuild them on restore.
     draw = undefined; resizeGL = undefined; disposeGL = undefined; uploadArtwork = undefined
   }, on)
@@ -209,6 +274,7 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
       }
     },
     dispose() {
+      artworkVersion++
       events.abort(); observer.disconnect(); cancelAnimationFrame(frame)
       disposeGL?.()
       // React StrictMode and preference changes reuse a connected canvas.

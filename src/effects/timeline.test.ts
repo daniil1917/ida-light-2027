@@ -18,9 +18,12 @@ describe('celebration timeline', () => {
     clock.advance(20, false)
     expect(clock.elapsed).toBeCloseTo(1.02)
   })
-  it('reaches the postcard in three seconds even when rendering two frames per second', () => {
+  it('leaves time for the confetti before revealing the postcard', () => {
+    expect(C.ready - C.confetti).toBeCloseTo(1.27)
     const clock = new CelebrationClock(); clock.begin(1, false)
-    for (let frame = 0; frame < 6; frame++) clock.advance(.5, false)
+    for (let frame = 0; frame < 5; frame++) clock.advance(.5, false)
+    expect(celebrationPhase(clock.elapsed, false)).toBe('confetti')
+    clock.advance(.5, false)
     expect(celebrationPhase(clock.elapsed, false)).toBe('ready')
   })
   it('preserves a session on re-render, resets on replay, and clears at exit', () => {
