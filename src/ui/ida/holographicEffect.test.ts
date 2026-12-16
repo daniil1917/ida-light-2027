@@ -127,8 +127,9 @@ it.each([[2, false, false], [3, false, false], [3, true, false], [3, false, true
     attachShader: noop, linkProgram: noop, getProgramParameter: () => true, useProgram: noop,
     bindBuffer: noop, bufferData: noop, getAttribLocation: () => 0, enableVertexAttribArray: noop,
     vertexAttribPointer: noop, getUniformLocation: resource, bindTexture: noop, texParameteri: noop,
-    uniform1i: noop, texImage2D: noop, viewport: noop, uniform2f: noop, uniform1f: noop, drawArrays: draw,
-    deleteTexture: noop, deleteBuffer: noop, deleteProgram: noop, deleteShader: noop,
+    uniform1i: noop, texImage2D: vi.fn(), viewport: noop, uniform2f: noop, uniform1f: noop, drawArrays: draw,
+    getError: () => 0, NO_ERROR: 0,
+    deleteTexture: vi.fn(), deleteBuffer: noop, deleteProgram: noop, deleteShader: noop,
     getExtension: () => ({ loseContext }),
   } as unknown as WebGLRenderingContext
   const { scene, canvas, effect } = mount(false, context)
@@ -144,6 +145,21 @@ it.each([[2, false, false], [3, false, false], [3, true, false], [3, false, true
   scene.clientWidth = 300
   resize(); flush()
   expect(canvas.width).toBe(300 * dpr)
+  expect(canvas.hidden).toBe(false)
+  const detail = { complete: true, naturalWidth: 1052 } as HTMLImageElement
+  effect.setArtwork(detail)
+  effect.setArtwork(detail)
+  expect(context.texImage2D).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(context.texImage2D).mock.calls.at(-1)?.at(-1)).toBe(detail)
+  flush()
+  expect(canvas.width).toBe(300 * dpr)
+  const contextLost = new Event('webglcontextlost', { cancelable: true })
+  canvas.dispatchEvent(contextLost)
+  expect(contextLost.defaultPrevented).toBe(true)
+  expect(canvas.hidden).toBe(true)
+  canvas.dispatchEvent(new Event('webglcontextrestored')); flush()
+  expect(context.deleteTexture).not.toHaveBeenCalled()
+  expect(vi.mocked(context.texImage2D).mock.calls.at(-1)?.at(-1)).toBe(detail)
   expect(canvas.hidden).toBe(false)
   vi.mocked(context.isContextLost).mockReturnValue(lost)
   effect.dispose(); cleanup = undefined

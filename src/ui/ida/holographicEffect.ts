@@ -18,6 +18,8 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
   let resizeGL: (() => void) | undefined
   let disposeGL: (() => void) | undefined
   let releaseContext: (() => void) | undefined
+  let artworkSource = artwork
+  let uploadArtwork: (() => void) | undefined
 
   function render(time: number) {
     frame = 0
@@ -79,7 +81,7 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
 
   function initGL() {
     disposeGL?.()
-    draw = undefined; resizeGL = undefined; disposeGL = undefined
+    draw = undefined; resizeGL = undefined; disposeGL = undefined; uploadArtwork = undefined
     canvas.hidden = true
     // This small canvas renders on demand. Keep its final frame while CSS 3D
     // transforms/compositing continue, instead of relying on a discarded buffer.
@@ -125,10 +127,12 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
       if (canvas.height !== height) canvas.height = height
       gl.viewport(0, 0, canvas.width, canvas.height)
     }
-    const upload = () => {
-      if (!artwork.naturalWidth || gl.isContextLost()) return
+    uploadArtwork = () => {
+      if (!artworkSource.complete || !artworkSource.naturalWidth || gl.isContextLost()) return
+      ready = false
       try {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, artwork)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, artworkSource)
+        if (gl.getError() !== gl.NO_ERROR) { canvas.hidden = true; return }
         ready = true; resizeGL?.(); wake()
       } catch { canvas.hidden = true }
     }
@@ -138,12 +142,15 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
       gl.drawArrays(gl.TRIANGLES, 0, 6)
       canvas.hidden = false
     }
-    if (artwork.complete && artwork.naturalWidth) upload()
-    else artwork.addEventListener('load', upload, { ...on, once: true })
+    uploadArtwork()
   }
   initGL()
+  if (!artwork.complete) artwork.addEventListener('load', () => uploadArtwork?.(), { ...on, once: true })
   canvas.addEventListener('webglcontextlost', event => {
-    event.preventDefault(); canvas.hidden = true; draw = undefined
+    event.preventDefault()
+    canvas.hidden = true
+    // The lost context already discarded these handles. Rebuild them on restore.
+    draw = undefined; resizeGL = undefined; disposeGL = undefined; uploadArtwork = undefined
   }, on)
   canvas.addEventListener('webglcontextrestored', initGL, on)
   const observer = new ResizeObserver(() => { resizeGL?.(); wake() })
@@ -184,6 +191,11 @@ export function holographicEffect(scene: HTMLElement, card: HTMLElement, canvas:
     }
   }, on)
   return {
+    setArtwork(image: HTMLImageElement) {
+      if (image === artworkSource || !image.complete || !image.naturalWidth) return
+      artworkSource = image
+      uploadArtwork?.()
+    },
     setDeviceOrientation(beta: number, gamma: number) {
       tilt(beta, gamma, 'telegram')
     },

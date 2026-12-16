@@ -254,31 +254,35 @@ try {
       })
       assert(Math.abs(ratios[0] - ratios[1]) < .01)
       const foil = page.locator('.holo-foil')
-      await page.locator('.holo-hit-area').hover()
-      // Check real GPU output. Tilt-only assertions miss a foil layer that washes out the image.
-      await page.waitForFunction(() => {
-        const canvas = document.querySelector('.holo-foil')
-        const gl = canvas?.getContext('webgl')
-        if (!gl || canvas.hidden) return false
-        const center = new Uint8Array(4)
-        gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, center)
-        return center[3] >= 9
-      })
-      const layer = await foil.evaluate(canvas => {
+      const readFoil = () => foil.evaluate(canvas => {
         const gl = canvas.getContext('webgl')
-        const pixels = new Uint8Array(canvas.width * canvas.height * 4)
-        gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-        let peakAlpha = 0, invalidPixels = 0
-        for (let i = 0; i < pixels.length; i += 4) {
-          const alpha = pixels[i + 3]
-          peakAlpha = Math.max(peakAlpha, alpha)
-          if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) > alpha) invalidPixels++
+        const pixels = new Uint8Array(canvas.width * 4)
+        gl.readPixels(0, canvas.height >> 1, canvas.width, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        return {
+          opaque: pixels.every((value, i) => i % 4 !== 3 || value === 255),
+          colors: Array.from(pixels.filter((_, i) => i % 4 !== 3)),
         }
-        return { peakAlpha, invalidPixels, premultiplied: gl.getContextAttributes().premultipliedAlpha }
       })
-      assert.equal(layer.premultiplied, true)
-      assert.equal(layer.invalidPixels, 0)
-      assert(layer.peakAlpha > 8 && layer.peakAlpha <= Math.ceil(.24 * 255), JSON.stringify(layer))
+      // The original foil composites the photo in WebGL. Active pixels must be
+      // opaque so the browser cannot accidentally brighten a translucent layer.
+      const hitArea = page.locator('.holo-hit-area')
+      const bounds = await hitArea.boundingBox()
+      assert(bounds)
+      const sweeps = []
+      for (const direction of [-1, 1]) {
+        await hitArea.hover({ position: { x: bounds.width * (.5 + direction * .27), y: bounds.height / 2 } })
+        await page.waitForFunction(direction => {
+          const transform = document.querySelector('.holo-card').style.transform
+          const angle = Number(transform.match(/rotateY\(([^)]+)deg\)/)?.[1])
+          const scale = Number(transform.match(/scale\(([^)]+)\)/)?.[1])
+          return direction * angle > 4 && scale > 1.024
+        }, direction)
+        const layer = await readFoil()
+        assert(layer.opaque)
+        sweeps.push(layer.colors)
+      }
+      const changed = sweeps[0].filter((value, index) => Math.abs(value - sweeps[1][index]) > 12)
+      assert(changed.length > sweeps[0].length * .04, 'The foil should move across the artwork')
       await page.mouse.move(0, 0)
       assert.equal(await page.locator('.postcard-status').count(), 0)
       assert.equal(page.url(), url)

@@ -8,6 +8,7 @@ import { holographicEffect } from './holographicEffect'
 export function HolographicCard({ greeting, preview, detail }: { greeting: Greeting; preview: string; detail?: string }) {
   const scene = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null), image = useRef<HTMLImageElement>(null)
+  const detailImage = useRef<HTMLImageElement>(null)
   const effect = useRef<ReturnType<typeof holographicEffect> | null>(null)
   const reduced = !!useReducedMotion()
   const paused = useGameStore(s => s.paused)
@@ -21,7 +22,9 @@ export function HolographicCard({ greeting, preview, detail }: { greeting: Greet
   }, [artwork, failed])
   useEffect(() => {
     if (!scene.current || !card.current || !canvas.current || !image.current || failed) return
-    const controller = holographicEffect(scene.current, card.current, canvas.current, image.current, reduced)
+    const fullImage = detailImage.current
+    const source = fullImage?.complete && fullImage.naturalWidth ? fullImage : image.current
+    const controller = holographicEffect(scene.current, card.current, canvas.current, source, reduced)
     effect.current = controller
     controller.setPaused(useGameStore.getState().paused)
     return () => { controller.dispose(); effect.current = null }
@@ -42,7 +45,8 @@ export function HolographicCard({ greeting, preview, detail }: { greeting: Greet
       <div className="holo-surface">
         {failed ? <div className="postcard-fallback"><p>{greeting.title}</p><p>{greeting.text}</p><button type="button" className="winter-glass glass-action" onClick={() => setFailedArtwork(null)}>Загрузить открытку</button></div>
           : <img key={greeting.id} ref={image} className="holo-artwork" src={artwork} decoding="sync" width={greeting.width} height={greeting.height} alt={greeting.alt} draggable={false} onError={() => setFailedArtwork(greeting.artwork)} />}
-        {detail && artwork !== detail && <img className="holo-detail" src={detail} alt="" draggable={false} />}
+        {detail && artwork !== detail && <img ref={detailImage} className="holo-detail" src={detail} alt="" draggable={false}
+          onLoad={event => effect.current?.setArtwork(event.currentTarget)} />}
         {/* Keep one WebGL context when replacing the artwork. */}
         <canvas ref={canvas} className="holo-foil" aria-hidden="true" />
       </div>
