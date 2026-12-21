@@ -55,7 +55,7 @@ describe('game session invariants', () => {
       expect(store.getState().paused).toBe(false)
     } finally { now.mockRestore() }
   })
-  it('draws once at victory and changes on replay', () => {
+  it('prepares a postcard at victory and picks another after replay', () => {
     const sessionId = store.getState().sessionId
     store.getState().openGreeting(sessionId)
     expect(store.getState().greetingId).toBeNull()

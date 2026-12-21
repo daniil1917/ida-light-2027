@@ -3,7 +3,7 @@ import { publicAsset } from '../../app/publicAsset'
 import type { Greeting } from '../../game/greetings'
 
 // GreetingCard is loaded before play. Even offline, every win has a complete picture.
-const previews = import.meta.glob<string>('./previews/*.webp', {
+const previews = import.meta.glob<string>('./previews/{wishes-come-true,new-heights,happy-moments,warm-home}.webp', {
   eager: true, import: 'default', query: '?inline',
 })
 
@@ -26,7 +26,8 @@ export function usePostcard(greeting: Greeting | undefined) {
   const [detail, setDetail] = useState<{ id: string; src: string }>()
   useEffect(() => {
     if (!greeting) return
-    const { id, width, height } = greeting
+    const { id } = greeting
+    const { width, height } = greeting.displaySize ?? greeting
     let disposed = false
     let src: string | undefined
     let request: AbortController | undefined

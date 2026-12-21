@@ -247,7 +247,14 @@ try {
       const artwork = await save.getAttribute('href')
       const original = await readFile(`public${artwork}`)
       assert.deepEqual(await readFile(await download.path()), original)
-      assert.deepEqual(dimensions, [original.readUInt32BE(16), original.readUInt32BE(20)])
+      const { sourceSize, displaySize } = await page.evaluate(async () => {
+        const { findGreeting } = await import('/src/game/greetings.ts')
+        const greeting = findGreeting(window.game.getState().greetingId)
+        const display = greeting.displaySize ?? greeting
+        return { sourceSize: [greeting.width, greeting.height], displaySize: [display.width, display.height] }
+      })
+      assert.deepEqual([original.readUInt32BE(16), original.readUInt32BE(20)], sourceSize)
+      assert.deepEqual(dimensions, displaySize)
       const ratios = await page.locator('.holo-artwork').evaluate(async image => {
         await image.decode()
         return [image.clientWidth / image.clientHeight, image.naturalWidth / image.naturalHeight]
