@@ -81,7 +81,7 @@ export default function GreetingCard() {
           animate={visible ? { opacity: 1, y: 0, scale: 1, rotate: 0 } : undefined}
           transition={{ delay: reduced ? 0 : .04, duration: reduced ? 0 : .78, ease: [.16, 1, .3, 1] }}
           onAnimationComplete={() => { if (visible) setReady(true) }}>
-          <HolographicCard greeting={greeting} {...postcard} interactive={interactive} prepareDetail={!visible || interactive} />
+          <HolographicCard greeting={greeting} {...postcard} visible={visible} prepareDetail={!visible || interactive} />
         </motion.div>
       </div>
       <motion.div className="postcard-controls" inert={!interactive} initial={{ opacity: 0, y: reduced ? 0 : 8 }}

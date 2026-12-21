@@ -5,8 +5,8 @@ import { useGameStore } from '../../game/store'
 import { watchTelegramOrientation } from '../../telegram/orientation'
 import { holographicEffect, takePostcardCanvas } from './holographicEffect'
 
-export function HolographicCard({ greeting, preview, detail, interactive, prepareDetail }: {
-  greeting: Greeting; preview: string; detail?: string; interactive: boolean; prepareDetail: boolean
+export function HolographicCard({ greeting, preview, detail, visible, prepareDetail }: {
+  greeting: Greeting; preview: string; detail?: string; visible: boolean; prepareDetail: boolean
 }) {
   const scene = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null), foilHost = useRef<HTMLSpanElement>(null), image = useRef<HTMLImageElement>(null)
@@ -35,19 +35,20 @@ export function HolographicCard({ greeting, preview, detail, interactive, prepar
       queueMicrotask(() => { if (!foil.isConnected && canvas.current === foil) canvas.current = null })
     }
   }, [artwork, reduced, failed])
-  useEffect(() => { effect.current?.setPaused(paused || !interactive) }, [paused, interactive, artwork, reduced, failed])
+  // Motion sensors can follow the phone during the entrance while the controls are inert.
+  useEffect(() => { effect.current?.setPaused(paused || !visible) }, [paused, visible, artwork, reduced, failed])
   useEffect(() => {
     if (prepareDetail && detailImage.current) effect.current?.setArtwork(detailImage.current)
   }, [prepareDetail, detail, artwork, reduced, failed])
   useEffect(() => {
     const controller = effect.current
-    if (!controller || !interactive || !telegram || paused || reduced || document.hidden) return
+    if (!controller || !visible || !telegram || paused || reduced || document.hidden) return
     const tracker = new AbortController()
     void watchTelegramOrientation(controller.setDeviceOrientation, tracker.signal).catch(() => {
       // Touch and keyboard still work if the host cannot supply motion data.
     })
     return () => tracker.abort()
-  }, [artwork, failed, interactive, paused, reduced, telegram])
+  }, [artwork, failed, visible, paused, reduced, telegram])
   return <div className="holo-scene" data-artwork-failed={failed || undefined} ref={scene}
     style={{ '--postcard-aspect': greeting.width / greeting.height } as CSSProperties}>
     <article className="holo-card" ref={card} tabIndex={0} aria-label="Новогодняя голографическая открытка" aria-describedby="postcard-instructions">
